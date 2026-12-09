@@ -2,13 +2,16 @@
 
 Fecha de la comprobación: 2026-11-24.
 
+> Revisión del 2026-12-10: se han puesto al día los textos que habían quedado desfasados tras la sección "Actualización: pruebas en vivo" (Resumen, estados de los puntos 1, 3, 5 y 6, tabla "Impacto en el plan" y nota de capturas). Lo que se añadió en esa revisión va marcado con *(actualizado)*. No se ha hecho ninguna comprobación nueva.
+
 ## Resumen
 
 - La decisión provisional (Three.js + react-three-fiber + WebGL + BVHEcctrl + catálogo JSON) se mantiene. Ningún punto la tumba.
 - WebGPURenderer sigue siendo "experimental" según el manual oficial. Dos benchmarks de terceros lo miden más lento en CPU que WebGLRenderer con muchas mallas sueltas. Conviene quedarse con WebGLRenderer.
-- Jellyfin: el HLS maestro no sale en la especificación OpenAPI. Sale en el código fuente (`Videos/{itemId}/master.m3u8`). El parámetro `api_key` solo se acepta con la autorización heredada activada. Lo seguro es `ApiKey` o la cabecera `Authorization: MediaBrowser ...`.
+- Jellyfin: el HLS maestro no sale en la especificación OpenAPI. Sale en el código fuente (`Videos/{itemId}/master.m3u8`), con `itemId` en la ruta y `mediaSourceId` en la query como únicos obligatorios *(actualizado)*. El parámetro `api_key` solo se acepta con la autorización heredada activada. Lo seguro es `ApiKey` o la cabecera `Authorization: MediaBrowser ...`.
 - CORS de Jellyfin: el ajuste existe (`CorsHosts`, por defecto `*`). No pude confirmar que haya un campo para él en el panel de administración.
-- Punto 6 no se pudo cerrar. El navegador automatizado no puede bloquear el puntero y las pestañas estaban ocultas. No hay pruebas de fluidez ni de movimiento reales.
+- Punto 6 cerrado con pruebas cortas *(actualizado)*: ver "Actualización: pruebas en vivo". MyShelves: primera persona, sala única sin escaleras, unos 115-128 fps. LinkWalk: vestíbulo con dos escaleras con barandilla y puertas por categoría (no se entró en ninguna sala; licencia GPL-2.0). Babel Nexus: tercera persona con avatar, sala hexagonal, minimapa y modo lista. No son recorridos completos.
+- Extra *(actualizado)*: MyShelves y RepoVerse usan el mismo stack (R3F); el presupuesto de esas escenas son las draw calls, no los triángulos. Ideas con respaldo: que el usuario coloque los libros (Reggente 2019, +28 % de recuerdo) y agrupar por tema y carpeta.
 
 ## Resultados por punto
 
@@ -22,8 +25,8 @@ Fecha de la comprobación: 2026-11-24.
 - Tecnologías declaradas: TypeScript, CSS y Three.js. "Lovable" hizo la mayor parte del montaje.
 - Los libros salen de PDFs que sube el usuario, no de carpetas del ordenador.
 - Reto declarado: cargar los PDFs dentro del 3D. Lo resolvió con una página de lector aparte con su propio marco.
-- Repositorio público, licencia y demo: no constan en la página.
-- No comprobé si Devpost enlaza a un repo o a una demo desde sus botones "Try it out". La extracción solo devolvió el texto.
+- Repositorio público y licencia: no constan en la página.
+- Demo: *(actualizado)* Devpost enlaza a una demo pública, `https://aura-stacks.lovable.app/` (ver "Puntos que se cierran"). No enlaza a repositorio.
 
 **Fuentes abiertas**
 - https://devpost.com/software/aura-stacks-library-3d
@@ -60,7 +63,7 @@ Fecha de la comprobación: 2026-11-24.
 - `https://api.jellyfin.org/` no se pudo extraer como texto (error del extractor, y el navegador automatizado se quedó sin respuesta). Usé el JSON de OpenAPI estable: `info.version` "12.4.0", descargado de `https://api.jellyfin.org/openapi/jellyfin-openapi-stable.json`. Contrasté lo que faltaba con el código fuente de Jellyfin en GitHub (rama master).
 - Listar elementos de una biblioteca: `GET /Items`, con `parentId`, `userId`, `recursive`, `includeItemTypes`, `fields`, `startIndex`, `limit`, `sortBy`. Las bibliotecas del usuario salen con `GET /UserViews`. Ambas en OpenAPI.
 - Vídeo en reproducción directa: `GET /Videos/{itemId}/stream` con `static=true` y `mediaSourceId`. El OpenAPI describe `static` como "the original file will be streamed statically without any encoding". También existe `/Videos/{itemId}/stream.{container}`. En OpenAPI.
-- Lista HLS maestra: `GET /Videos/{itemId}/master.m3u8` (también `HEAD`). Hay además `Videos/{itemId}/main.m3u8` y los segmentos `Videos/{itemId}/hls1/{playlistId}/{segmentId}.{container}`. NO aparecen en el OpenAPI estable: el controlador `DynamicHlsController` lleva `[ApiExplorerSettings(IgnoreApi = true)]`. Los parámetros obligatorios de `master.m3u8` no los he comprobado.
+- Lista HLS maestra: `GET /Videos/{itemId}/master.m3u8` (también `HEAD`). Hay además `Videos/{itemId}/main.m3u8` y los segmentos `Videos/{itemId}/hls1/{playlistId}/{segmentId}.{container}`. NO aparecen en el OpenAPI estable: el controlador `DynamicHlsController` lleva `[ApiExplorerSettings(IgnoreApi = true)]`. *(actualizado)* Parámetros obligatorios de `master.m3u8`: `itemId` (ruta) y `mediaSourceId` (query); ver "Puntos que se cierran".
 - Carátula: `GET /Items/{itemId}/Images/{imageType}` (por ejemplo `Primary`), con `maxWidth`, `maxHeight`, `quality`, `format`, `tag`. En OpenAPI.
 - Autenticación (OpenAPI): esquema `apiKey` en la cabecera `Authorization`.
 - Autenticación (código fuente, `AuthorizationContext.cs`):
@@ -104,7 +107,7 @@ Fecha de la comprobación: 2026-11-24.
 - BVHEcctrl no necesita motor de físicas y usa three-mesh-bvh. Colisionadores: `StaticCollider`, `KinematicCollider`, `InstancedStaticCollider`.
 - Incidencias abiertas en BVHEcctrl (5): #7 colisionador personalizado y modo vehículo, #6 "Performance issue debug", #5 `transformMatrix` no aplicada en glb cuantizado, #3 actualizar `StaticCollider`, #1 animaciones. La #5 puede afectar si los modelos van cuantizados. La #3 afecta si el catálogo cambia en caliente.
 - ecctrl: licencia MIT. Última versión en npm: 2.0.2, del 2026-09-06. Tags en GitHub: v2.0.2 y v2.0.1, sin releases. Necesita `@react-three/rapier` (motor de físicas Rapier).
-- Primera persona en ecctrl: el README de la versión actual no la menciona. La incidencia abierta #63 "First person camera controls are faulty" (2024-10-04) sigue abierta. No leí su contenido ni si es de una versión anterior.
+- Primera persona en ecctrl: el README de la versión actual no la menciona. La incidencia abierta #63 "First person camera controls are faulty" (2024-10-04) sigue abierta. *(actualizado)* Contenido leído después: ver "Puntos que se cierran".
 - Escaleras en ecctrl: el README habla de personaje ShapeCast flotante con manejo de pendientes y huecos. No menciona escaleras de forma explícita en la parte que leí. El medio del README (zona truncada) no lo leí entero.
 - Otras incidencias de ecctrl abiertas: son 40 listadas, entre ellas #139 "Sloped map constant sliding and no jumping" y #148 "Rapier Sleeping Body wake up code misses 1 frame of gravity" (2026-11-18).
 
@@ -117,7 +120,7 @@ Fecha de la comprobación: 2026-11-24.
 
 ### 6. Demos en vivo
 
-**Estado:** no comprobado (solo carga inicial y texto de las pantallas).
+**Estado:** *(actualizado)* comprobado con pruebas cortas en la sección "Actualización: pruebas en vivo". Lo que sigue en este apartado es el primer intento, que falló.
 
 **Qué pasó**
 - Probé en el navegador de la nube y en el navegador local. En ambos, `document.visibilityState` era `hidden`, no había foco y el bucle de animación no corría (0 a 1 fps en el panel de MyShelves).
@@ -134,6 +137,7 @@ Fecha de la comprobación: 2026-11-24.
 - `docs/investigacion/capturas/linkwalk.png`
 - `docs/investigacion/capturas/babelnexus.png`
 - Son capturas de la pantalla inicial de cada demo, no de la escena 3D.
+- *(actualizado)* Las capturas dentro de la escena son las numeradas (`myshelves-01` a `07`, `linkwalk-01` a `12`, `babel-01` a `07`). Ojo: `linkwalk-08-escalera.png` y `linkwalk-09-arriba.png` son el mismo archivo byte a byte, igual que `linkwalk-10-puerta.png` y `linkwalk-11-sala.png`. Hay 31 imágenes distintas, no 33, y no hay una captura propia del piso de arriba de LinkWalk.
 
 **Fuentes abiertas**
 - https://myshelves.eu
@@ -145,12 +149,12 @@ Fecha de la comprobación: 2026-11-24.
 
 | Punto | Cambia la recomendación (sí o no) | Qué habría que ajustar |
 |---|---|---|
-| 1. Aura Stacks | No | Sirve como idea (PDF en estantería con lector aparte). No es referencia técnica: es un proyecto de estudiante, sin repo ni licencia visibles. |
+| 1. Aura Stacks | No | Sirve como idea (PDF en estantería con lector aparte). No es referencia técnica: es un proyecto de estudiante, con demo pública pero sin repo ni licencia visibles. |
 | 2. WebGPURenderer | No | Mantener WebGLRenderer. Usar `InstancedMesh` para libros repetidos. No usar `ShaderMaterial` si se quiere migrar luego. Medir en el hardware propio. |
-| 3. API de Jellyfin | Sí, en parte | No fiarse solo del OpenAPI: el HLS maestro no sale ahí. Autenticar con `ApiKey` en la URL o con cabecera `MediaBrowser`. No usar `api_key`. Comprobar los parámetros de `master.m3u8` contra un servidor real. |
+| 3. API de Jellyfin | Sí, en parte | No fiarse solo del OpenAPI: el HLS maestro no sale ahí. Autenticar con `ApiKey` en la URL o con cabecera `MediaBrowser`. No usar `api_key`. Obligatorios de `master.m3u8`: `itemId` y `mediaSourceId` (código fuente). Comprobar los opcionales y `ApiKey` en segmentos contra un servidor real. |
 | 4. CORS en Jellyfin | No | Por defecto permite todo (`*`). Si el amigo lo restringe, habrá que añadir el origen de la biblioteca en `CorsHosts`. Probar HLS con un servidor real. |
 | 5. BVHEcctrl / ecctrl | Sí, en parte | BVHEcctrl no trae primera persona: hay que montarla con `PointerLockControls` y mover la cámara a mano. Escaleras: sí, con cápsula flotante, pero hay que probar con la geometría real. Último release de BVHEcctrl: agosto de 2025, sin releases en GitHub. |
-| 6. Demos en vivo | Sin datos | Repetir en el navegador del usuario. Hasta entonces no hay base para copiar o evitar nada concreto. |
+| 6. Demos en vivo | No | *(actualizado)* Copiar: panel de métricas F3 y libro manipulable (MyShelves), vestíbulo con escaleras dobles y puertas por categoría (LinkWalk, sin copiar código por GPL-2.0), modo dual 3D + lista y minimapa (Babel Nexus). Pruebas cortas, no recorridos completos. |
 
 ## Actualización: pruebas en vivo (punto 6) y puntos cerrados
 
