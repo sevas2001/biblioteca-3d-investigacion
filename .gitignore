@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.tsbuildinfo
+# El catálogo real contiene rutas y nombres de archivos privados: nunca se sube.
+catalogo/*.json
+.env
+.env.*
+.claude/

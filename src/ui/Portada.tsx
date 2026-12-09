@@ -1,0 +1,69 @@
+import { CATEGORIAS, resolverTipo } from '../catalogo/tiposArchivo';
+import { useEstado } from '../estado';
+
+/** Pantalla de entrada (y de pausa al pulsar Esc). */
+export function Portada() {
+  const catalogo = useEstado((s) => s.catalogo);
+  const distribucion = useEstado((s) => s.distribucion);
+  const origen = useEstado((s) => s.origen);
+  const aviso = useEstado((s) => s.aviso);
+  const error = useEstado((s) => s.errorPuntero);
+  const modo = useEstado((s) => s.modoEscalera);
+  if (!catalogo || !distribucion) return null;
+  const categorias = new Set(catalogo.elementos.map((e) => resolverTipo(e.extension).categoria));
+
+  return (
+    <div className="capa-modal portada">
+      <div className="tarjeta">
+        <h1>Biblioteca</h1>
+        <p className="sub">
+          {catalogo.elementos.length} archivos en {distribucion.grupos.length} estanterías temáticas
+          {origen === 'ejemplo' ? ' · catálogo de ejemplo' : ''}
+        </p>
+        {aviso && <p className="aviso">{aviso}</p>}
+        {distribucion.fuera.length > 0 && (
+          <p className="aviso">
+            {distribucion.fuera.length} archivos no caben en las estanterías y solo aparecen en la lista.
+          </p>
+        )}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="botones">
+          <button className="principal" onClick={() => useEstado.getState().entrar()} autoFocus>
+            Entrar
+          </button>
+          <button onClick={() => useEstado.setState({ vista: 'lista' })}>Ver como lista (L)</button>
+        </div>
+        <h2>Controles</h2>
+        <ul className="controles">
+          <li>
+            <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> o flechas: andar · <kbd>Mayús</kbd>: correr · <kbd>Espacio</kbd>: saltar
+          </li>
+          <li>Ratón: mirar · la escalera está enfrente y sube a la entreplanta</li>
+          <li>
+            Apunta a un libro y haz clic o pulsa <kbd>E</kbd>: abre su ficha
+          </li>
+          <li>
+            <kbd>Esc</kbd>: soltar el ratón · <kbd>L</kbd>: lista · <kbd>F3</kbd>: métricas
+          </li>
+        </ul>
+        <h2>Colores de los lomos</h2>
+        <ul className="leyenda">
+          {[...categorias].map((c) => (
+            <li key={c}>
+              <span className="punto" style={{ background: CATEGORIAS[c].color }} aria-hidden="true" />
+              {CATEGORIAS[c].nombre}
+            </li>
+          ))}
+        </ul>
+        <p className="nota">
+          Colisión de la escalera: {modo === 'rampa' ? 'rampa invisible' : 'peldaños'} (cámbiala con <code>?escalera=peldanos</code> o{' '}
+          <code>?escalera=rampa</code>).
+        </p>
+      </div>
+    </div>
+  );
+}

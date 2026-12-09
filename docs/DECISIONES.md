@@ -1,0 +1,65 @@
+# Decisiones de la noche del 2026-12-10 (para revisar)
+
+Durante la noche decidí yo las dudas que fueron saliendo. Aquí las tienes, junto con lo medido y lo que no se pudo comprobar. Cada punto se puede cambiar.
+
+## Decisiones
+
+1. **Lectura de carpetas: script de Node, no File System Access API.** Funciona en cualquier navegador (la API solo existe en Chromium). Saca el tamaño y las fechas sin pedir permiso carpeta a carpeta. Genera el mismo catálogo JSON que usarán Jellyfin y la escena. El inconveniente es que hay que ejecutar `npm run catalogo` cada vez que cambian las carpetas.
+2. **Servidor local de archivos** como plugin de Vite (solo en `dev` y `preview`). Sirve archivos por id del catálogo para la vista previa. Lleva cabeceras `nosniff` y `CSP sandbox` (salvo en PDF) y tiene tests de rutas fuera de la raíz. Sin servidor (por ejemplo, abriendo `dist/` como estático) solo carga el catálogo de ejemplo.
+3. **«Qué se puede hacer» según el tipo:** leer texto y código (primeros 200 KB), ver imágenes, leer PDF, escuchar audio, ver vídeo, abrir en pestaña nueva, descargar una copia, copiar ruta y copiar nombre. Lo que **no** hice, a propósito: abrir con el programa del sistema ni ejecutar nada. Desde el navegador eso supone lanzar procesos del sistema y prefiero que lo decidas tú. Los `.exe`, `.msi`, `.dll` y `.apk` no se pueden ni descargar. Los HTML se muestran como código.
+4. **«Documentación» del archivo** = documentación del formato: qué es, para qué sirve y con qué programas se abre. Hay unas 90 extensiones en [src/catalogo/tiposArchivo.ts](../src/catalogo/tiposArchivo.ts), con textos generales que escribí yo. Si te referías a otra cosa (por ejemplo, notas tuyas por archivo), dímelo.
+5. **Agrupación:** una estantería temática por fuente y primera subcarpeta (por ejemplo, «Apuntes» o «Fotos»), con un rótulo encima. Dentro del grupo, orden por subcarpeta y luego por nombre. Cada grupo empieza en una estantería nueva.
+6. **Reparto entre plantas:** cada grupo nuevo va a la planta menos ocupada en proporción, así que la entreplanta también tiene libros aunque haya pocos archivos. Al principio llenaba primero la planta baja, pero con cientos de archivos la escalera llevaba a estanterías vacías.
+7. **Capacidad:** 57 estanterías (40 en la planta baja y 17 en la entreplanta) de 5 baldas. Probado con 3.012 archivos sin que sobre ninguno. Si no caben empezando cada grupo en estantería nueva, se colocan seguidos. Lo que aun así no cabe solo sale en la lista, con aviso en la portada.
+8. **Aspecto del libro:** el grosor crece con el logaritmo del tamaño del archivo; el alto y el fondo varían un poco según el id (estable). El color depende del tipo de archivo, con una leyenda en la portada.
+9. **Escalera:** probé las dos colisiones con BVHEcctrl, con teclas simuladas y la posición leída en cada paso:
+   - `rampa` (rampa invisible sobre los peldaños, 33,7°): sube de y=0,95 a y=4,95 en unos 3 s, a velocidad constante.
+   - `peldanos` (peldaños reales de 20 cm de tabica y 30 de huella): **también sube** y baja, aunque más despacio (unos 4,5 s).
+   - Por defecto dejo `rampa`, porque es más suave. Se cambia con `?escalera=peldanos`. Falta que lo pruebes con ratón para ver si los peldaños dan tirones a la cámara.
+10. **Herramientas para diseñar el mundo:** de momento ninguna externa. Todo el edificio son cajas generadas por código, en [src/escena/planos.ts](../src/escena/planos.ts). Es fácil de probar, pesa poco y no necesita licencias. Para muebles o decoración, más adelante: **Blender** (gratuito) → exportar a **glTF (.glb)** → convertir a componente con `gltfjsx` (de pmndrs, el mismo ecosistema). Ojo con la incidencia #5 de BVHEcctrl con glb cuantizados: no comprimir con cuantización los modelos que colisionen.
+11. **Rendimiento:** un único `InstancedMesh` para todos los libros. Todo el edificio y todas las estanterías van unidos en una geometría por material. Las colisiones usan una geometría aparte, simplificada (sin barrotes ni baldas). Los rótulos son texturas de canvas, sin fuentes descargadas.
+12. **Licencia MIT**, para dejar abierta la puerta a publicarlo. No se ha copiado código de LinkWalk (GPL-2.0).
+13. **Rama:** `app/prototipo-biblioteca`, que sale de `main`. La he subido a GitHub **sin abrir PR**. La PR #1 sigue sin fusionar.
+14. **Corrección de la PR #1:** puse al día en `investigacion/fuentes-pendientes` el Resumen, los estados de los puntos 1, 3, 5 y 6, la tabla de impacto y la nota de capturas, y añadí el aviso de las capturas duplicadas. También actualicé la descripción de la PR. No hice ninguna comprobación nueva.
+15. Renombré `edificio.ts` a `planos.ts` porque en Windows chocaba con `Edificio.tsx` (solo cambia la mayúscula).
+16. Versiones instaladas (las últimas en npm hoy): three 0.187.0, @react-three/fiber 9.8.2, @react-three/drei 10.7.9, bvhecctrl 0.0.18, React 19.2, Vite 8.4, TypeScript 7.0, Vitest 5.1.
+
+## Medidas (navegador del panel de Claude, Chromium, ventana de 800×600)
+
+| Catálogo | Libros | Draw calls | Triángulos |
+|---|---|---|---|
+| Ejemplo | 745 | 14 (portada), 7 (cerca de una estantería) | 16,8 k |
+| Carpetas de prueba | 3.012 | 18–28 según hacia dónde se mire | 43,7 k |
+
+- La parte fija (edificio, estanterías y libros) son unas 7 draw calls. El resto son rótulos: uno por grupo visible.
+- **Fps: sin medir de verdad.** El panel limita la animación a unos 30 fps porque no tiene el foco. Falta medirlo en tu navegador con F3.
+- La lista con 3.012 archivos tarda unos 150 ms en abrirse (pinta 200 filas y luego «Mostrar más»).
+
+## Comprobado
+
+- `npm run build` y `npm test` (22 tests) sin errores.
+- Escena cargada sin errores en la consola, con el catálogo de ejemplo y con dos catálogos reales generados desde carpetas de prueba creadas por mí (12 archivos de tipos variados, y 3.000 archivos en 25 carpetas). No se ha catalogado ninguna carpeta tuya.
+- Andar, subir y bajar la escalera (en los dos modos) y la barandilla de la entreplanta, que frena la caída.
+- Retícula, resalte y apertura de la ficha con `E` desde la escena. La retícula no atraviesa el forjado.
+- Ficha desde la lista para cada tipo: texto (con recorte a 200 KB), Markdown, JSON, CSV, HTML como texto, PNG, SVG, PDF (se ve el visor), WAV (dura 1 s), `.exe` (sin acciones peligrosas) y archivo sin extensión.
+- Nombres con tildes, espacios, `#` y `&`.
+- Servidor: rangos, `nosniff`, `sandbox`, rechazo de rutas fuera de la raíz y de métodos que no sean GET/HEAD, y rechazo de peticiones con un `Host` ajeno (403, lo hace Vite).
+
+## Sin comprobar
+
+- **Capturar el ratón de verdad** (Pointer Lock) y mirar con el ratón. El panel del navegador automatizado no lo permite (pasó lo mismo en la investigación). Comprobé que el botón «Entrar» lo pide y que, si falla, sale un aviso. Moverse, mirar y abrir libros los probé con funciones de depuración (`window.__jugador`).
+- Fps reales y fluidez en tu máquina.
+- Vídeo (`.mp4`, `.mkv`), copiar al portapapeles, descargar y abrir en pestaña nueva: el código está escrito, pero no se probó con archivos reales.
+- Uso con lector de pantalla (la lista usa tabla, botones y etiquetas, pero no se ha probado con uno).
+- Comportamiento con más de unos 9.000 archivos (no caben en las estanterías y solo saldrían en la lista).
+
+## Avisos conocidos (no son errores)
+
+- En la consola: `THREE.Clock: This module has been deprecated` (viene de react-three-fiber) y `MeshBVH: "maxLeafTris" option has been deprecated` (viene de los valores por defecto de BVHEcctrl).
+- Al compilar: aviso de que el paquete JS pesa más de 500 kB (1,28 MB, 352 kB comprimido). Para uso local no importa.
+
+## Para decidir tú
+
+- ¿Quieres la acción «Abrir con el programa del sistema» (Bloc de notas, Acrobat…)? Habría que lanzar procesos desde el servidor local, limitados a tipos no ejecutables.
+- ¿Te vale agrupar por primera subcarpeta, o prefieres otra regla (por tipo, por fecha o temas puestos a mano)?
+- Siguiente paso propuesto: que puedas **colocar tú los libros** (la idea de Reggente 2019) guardando la posición en el catálogo o en un archivo aparte, y un **minimapa**.
