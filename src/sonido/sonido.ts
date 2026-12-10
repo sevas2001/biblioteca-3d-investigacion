@@ -1,7 +1,11 @@
 /**
- * Sonidos de la biblioteca, sintetizados con Web Audio (no hay archivos de
- * audio): pasos según el suelo, abrir y cerrar un libro, pasar página, el
- * crepitar de las velas y el eco de una sala grande.
+ * Sonidos de la biblioteca: pasos según el suelo, abrir y cerrar un libro,
+ * pasar página, dejar un libro en su balda, el crepitar de las velas y el eco
+ * de una sala grande.
+ *
+ * Pasos y libros son grabaciones (public/sonidos, CC0; ver su LICENCIA.md).
+ * Mientras se cargan, o si el navegador no sabe leerlas, suena la versión
+ * sintetizada con Web Audio, que es también la que hace las velas y el eco.
  *
  * El navegador solo deja sonar tras un gesto del usuario: `despertar()` se
  * llama desde clics y teclas.
@@ -96,7 +100,8 @@ export function despertar(): AudioContext | null {
     const d = ruido.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     ctx = c;
-    Object.assign(window, { __sonido: { contexto: c, cuenta: () => cuenta } });
+    cargarMuestras(c);
+    Object.assign(window, { __sonido: { contexto: c, cuenta: () => cuenta, muestras: () => Object.keys(muestras) } });
     return c;
   } catch {
     return null;
@@ -106,6 +111,75 @@ export function despertar(): AudioContext | null {
 /** Cuántos sonidos se han lanzado, por tipo (para las pruebas). */
 const cuenta: Record<string, number> = {};
 const anotar = (tipo: string) => (cuenta[tipo] = (cuenta[tipo] ?? 0) + 1);
+
+// ---------------------------------------------------------------------------
+// Grabaciones.
+
+/** Familias de grabaciones y cuántas variantes hay de cada una (archivos public/sonidos/<familia>_<n>.ogg). */
+export const GRABACIONES = {
+  paso_piedra: [0, 1, 2, 3, 4],
+  paso_madera: [0, 1, 2, 3, 4],
+  crujido: [1, 2, 3],
+  pagina: [1, 2, 3],
+  libro_dejar: [1, 2, 3],
+  libro_abrir: [null],
+  libro_cerrar: [null],
+  toque: [null],
+} as const;
+type Familia = keyof typeof GRABACIONES;
+
+/** Nombre de archivo de cada variante. */
+export const archivosDe = (f: Familia): string[] => GRABACIONES[f].map((n) => (n === null ? `${f}.ogg` : `${f}_${n}.ogg`));
+
+/** Volumen de cada archivo para que todas las variantes suenen parejas (las grabaciones vienen a niveles distintos). */
+const NIVEL: Record<string, number> = { 'libro_abrir.ogg': 2.2, 'pagina_1.ogg': 0.55, 'pagina_2.ogg': 1.5, 'pagina_3.ogg': 1, 'toque.ogg': 1.2 };
+
+const muestras: Record<string, AudioBuffer> = {};
+const ultima: Partial<Record<Familia, number>> = {};
+
+function cargarMuestras(c: AudioContext) {
+  for (const f of Object.keys(GRABACIONES) as Familia[])
+    for (const archivo of archivosDe(f))
+      void fetch(`/sonidos/${archivo}`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((b) => c.decodeAudioData(b))
+        .then((b) => (muestras[archivo] = b))
+        .catch(() => {
+          /* sin esa grabación suena la versión sintetizada */
+        });
+}
+
+interface Toma {
+  vol: number;
+  /** Velocidad de reproducción (1 = como se grabó); cambia también el tono. */
+  tono?: number;
+  cuando?: number;
+  mandarAEco?: number;
+}
+
+/** Reproduce una variante al azar de la familia (nunca la misma dos veces seguidas). Devuelve false si aún no hay grabación. */
+function grabacion(c: AudioContext, familia: Familia, o: Toma): boolean {
+  const listas = archivosDe(familia).filter((a) => muestras[a]);
+  if (!listas.length) return false;
+  let i = Math.floor(Math.random() * listas.length);
+  if (listas.length > 1 && i === ultima[familia]) i = (i + 1) % listas.length;
+  ultima[familia] = i;
+  const t = c.currentTime + (o.cuando ?? 0);
+  const src = c.createBufferSource();
+  src.buffer = muestras[listas[i]];
+  src.playbackRate.value = o.tono ?? 1;
+  const g = c.createGain();
+  g.gain.value = o.vol * (NIVEL[listas[i]] ?? 1);
+  src.connect(g);
+  g.connect(seco);
+  if (o.mandarAEco) {
+    const e = c.createGain();
+    e.gain.value = o.mandarAEco;
+    g.connect(e).connect(eco);
+  }
+  src.start(t);
+  return true;
+}
 
 interface Soplo {
   tipo: BiquadFilterType;
@@ -174,6 +248,18 @@ export function paso(superficie: Superficie, fuerza = 1) {
   if (!c || c.state !== 'running') return;
   anotar(`paso:${superficie}`);
   const v = 0.5 * fuerza;
+  // Grabado: tarima para la galería; piedra para la nave y, algo más agudo y con más eco, para el mármol.
+  const marmol = superficie === 'marmol';
+  const grabado =
+    superficie === 'madera'
+      ? grabacion(c, 'paso_madera', { vol: v * 0.75, tono: varia(1, 0.07), mandarAEco: 0.3 })
+      : grabacion(c, 'paso_piedra', { vol: v * 0.7, tono: varia(marmol ? 1.14 : 0.94, 0.06), mandarAEco: marmol ? 0.85 : 0.65 });
+  if (grabado) {
+    anotar('grabado');
+    // La tarima cruje de vez en cuando.
+    if (superficie === 'madera' && Math.random() < 0.14) grabacion(c, 'crujido', { vol: v * 0.3, tono: varia(1, 0.12), cuando: 0.06, mandarAEco: 0.25 });
+    return;
+  }
   if (superficie === 'madera') {
     // Tarima: golpe hueco y un crujido de vez en cuando.
     golpe(c, varia(150), 70, 0.16, v * 0.9, 0, 0.35);
@@ -193,6 +279,11 @@ export function libroAbrir() {
   const c = despertar();
   if (!c) return;
   anotar('abrir');
+  if (grabacion(c, 'libro_abrir', { vol: 0.7, mandarAEco: 0.35 })) {
+    // Tras abrirlo, las hojas se asientan.
+    grabacion(c, 'pagina', { vol: 0.3, tono: varia(1.05, 0.05), cuando: 0.16, mandarAEco: 0.25 });
+    return;
+  }
   soplo(c, { tipo: 'bandpass', f0: 500, f1: 1300, q: 0.8, dur: 0.16, vol: 0.22, ataque: 0.05 });
   golpe(c, 130, 60, 0.14, 0.4, 0.14);
   soplo(c, { tipo: 'bandpass', f0: 700, f1: 1100, q: 16, dur: 0.2, vol: 0.06, cuando: 0.2 });
@@ -204,6 +295,7 @@ export function libroCerrar() {
   const c = despertar();
   if (!c) return;
   anotar('cerrar');
+  if (grabacion(c, 'libro_cerrar', { vol: 0.5, tono: varia(0.95, 0.04), mandarAEco: 0.6 })) return;
   soplo(c, { tipo: 'highpass', f0: 3000, f1: 1500, dur: 0.1, vol: 0.12, ataque: 0.03 });
   golpe(c, 170, 55, 0.2, 0.6, 0.07, 0.7);
   soplo(c, { tipo: 'lowpass', f0: 1400, f1: 300, dur: 0.09, vol: 0.4, cuando: 0.07, mandarAEco: 0.6 });
@@ -214,9 +306,20 @@ export function pagina() {
   const c = despertar();
   if (!c) return;
   anotar('pagina');
+  if (grabacion(c, 'pagina', { vol: 0.6, tono: varia(1, 0.08), mandarAEco: 0.25 })) return;
   soplo(c, { tipo: 'bandpass', f0: 2400, f1: 5200, q: 0.7, dur: 0.17, vol: 0.2, ataque: 0.06 });
   soplo(c, { tipo: 'highpass', f0: 4500, f1: 2500, dur: 0.12, vol: 0.15, ataque: 0.02, cuando: 0.15 });
   soplo(c, { tipo: 'bandpass', f0: 900, q: 1.5, dur: 0.05, vol: 0.1, cuando: 0.25 });
+}
+
+/** Dejar un libro en una balda: el golpe sordo contra la madera. */
+export function libroDejar() {
+  const c = despertar();
+  if (!c) return;
+  anotar('dejar');
+  if (grabacion(c, 'libro_dejar', { vol: 0.5, tono: varia(0.95, 0.06), mandarAEco: 0.55 })) return;
+  golpe(c, 170, 55, 0.2, 0.6, 0, 0.7);
+  soplo(c, { tipo: 'lowpass', f0: 1400, f1: 300, dur: 0.09, vol: 0.4, mandarAEco: 0.6 });
 }
 
 /** Un toque leve, para ventanas y botones de la sala. */
@@ -224,6 +327,7 @@ export function toque() {
   const c = despertar();
   if (!c) return;
   anotar('toque');
+  if (grabacion(c, 'toque', { vol: 0.35, mandarAEco: 0.5 })) return;
   golpe(c, 320, 180, 0.07, 0.18, 0, 0.5);
 }
 

@@ -3,7 +3,7 @@ import { characterStatus } from 'bvhecctrl';
 import { useEffect, useMemo, useRef } from 'react';
 import { Vector3 } from 'three';
 import { useEstado } from '../estado';
-import { ambiente, libroAbrir, libroCerrar, pagina, paso, type Superficie, toque } from '../sonido/sonido';
+import { ambiente, libroAbrir, libroCerrar, libroDejar, pagina, paso, type Superficie, toque } from '../sonido/sonido';
 import { iluminacion, MEDIDAS } from './planos';
 
 const OJOS_SOBRE_SUELO = 1.6;
@@ -65,7 +65,7 @@ export function Sonidos() {
         // Coger un libro para cambiarlo de sitio y dejarlo en su balda nueva.
         if (s.llevando !== antes.llevando) {
           if (s.llevando !== null) libroAbrir();
-          else if (s.colocacion !== antes.colocacion) libroCerrar();
+          else if (s.colocacion !== antes.colocacion) libroDejar();
         }
       }),
     [],
