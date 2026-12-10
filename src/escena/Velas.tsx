@@ -14,6 +14,7 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three';
+import { ALTA } from '../calidad';
 import { Instancias } from './Edificio';
 import { iluminacion } from './planos';
 import { halo } from './texturas';
@@ -44,7 +45,7 @@ export function Velas() {
   const llama = useMemo(
     () => ({
       geometria: new SphereGeometry(1, 8, 6).translate(0, 1, 0),
-      material: new MeshBasicMaterial({ color: new Color('#ffc46b'), toneMapped: false }),
+      material: new MeshBasicMaterial({ color: new Color('#ffc46b').multiplyScalar(ALTA ? 2.2 : 1), toneMapped: false }),
     }),
     [],
   );
@@ -82,7 +83,7 @@ export function Velas() {
 
   return (
     <>
-      <Instancias geometria={cera.geometria} material={cera.material} matrices={cera.matrices} />
+      <Instancias geometria={cera.geometria} material={cera.material} matrices={cera.matrices} sombra={false} />
       <instancedMesh ref={llamas} args={[llama.geometria, llama.material, velas.length]} frustumCulled={false} />
       <points geometry={halos} frustumCulled={false}>
         <pointsMaterial map={texturaHalo} size={0.5} sizeAttenuation transparent depthWrite={false} blending={AdditiveBlending} toneMapped={false} />

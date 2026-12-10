@@ -1,5 +1,6 @@
 import { CATEGORIAS, resolverTipo } from '../catalogo/tiposArchivo';
 import { useEstado } from '../estado';
+import { Ajustes } from './Ajustes';
 import { Carpetas } from './Carpetas';
 
 /** Pantalla de entrada (y de pausa al pulsar Esc). */
@@ -39,6 +40,7 @@ export function Portada() {
           <button onClick={() => useEstado.setState({ vista: 'lista' })}>Ver como lista (L)</button>
         </div>
         <Carpetas />
+        <Ajustes />
         <h2>Controles</h2>
         <ul className="controles">
           <li>

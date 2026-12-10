@@ -20,7 +20,9 @@ Abre <http://localhost:5180>. En la portada, en **Tus carpetas**, pulsa **Añadi
 
 - **Entrar**: captura el ratón. `W A S D` o flechas para andar, `Mayús` correr, `Espacio` saltar, ratón para mirar.
 - **Abrir un libro**: apúntalo con la retícula (se ilumina y sale su nombre) y haz clic o pulsa `E`.
-- **Vela en la mano**: alumbra lo que tienes cerca; `F` la guarda o la saca.
+- **Farol en la mano**: alumbra lo que tienes cerca; `F` lo guarda o lo saca.
+- **Sonido**: pasos según el suelo, abrir y cerrar un libro, pasar al libro de al lado (`←` `→` en la ficha) y crepitar de velas. `N` lo silencia; el volumen está en la portada, en Ajustes.
+- **Calidad gráfica**: Alta (sombras y resplandor) o Baja, en Ajustes de la portada o con `?calidad=alta|baja`.
 - **Sala de cine**: tras el arco de la pared derecha de la planta baja. Apunta a la pantalla y pulsa `E` para elegir uno de los vídeos de tus carpetas. Paseando: `P` pausa, `,` y `.` saltan 10 s, `M` silencia. También se puede proyectar desde la ficha de un vídeo.
 - **Esc** suelta el ratón; **L** abre la lista (búsqueda y filtros, sin 3D); **F3** muestra las métricas (fps, draw calls, triángulos).
 - Parámetros de la URL: `?metricas` (panel abierto al empezar), `?escalera=peldanos` o `?escalera=rampa` (colisión de la escalera; por defecto rampa).
@@ -66,6 +68,10 @@ docs/DECISIONES.md  decisiones tomadas y lo que falta comprobar
 ## Tecnología
 
 three.js 0.187 con WebGLRenderer, react-three-fiber 9, drei 10 y BVHEcctrl 0.0.18 para el personaje. La primera persona se monta a mano con `PointerLockControls`. Todos los libros son un único `InstancedMesh`. Vite 8 y TypeScript.
+
+## Recursos de terceros
+
+Las texturas de `public/texturas/` son de Poly Haven (CC0); el detalle está en [public/texturas/LICENCIA.md](public/texturas/LICENCIA.md). El resto de texturas y todos los sonidos se generan por código.
 
 ## Licencia
 

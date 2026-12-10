@@ -104,3 +104,40 @@ No fallaba el visor. La biblioteca estaba mostrando el **catálogo de ejemplo** 
 
 - **Colocar los libros a mano sigue sin construirse**; solo estaba propuesto.
 - Si el aspecto procedural se queda corto, el siguiente escalón serían modelos o texturas CC0 (o Blender). No se usa nada externo sin preguntarte.
+
+---
+
+# Tercera tanda (2026-12-10): sonido, farol y mejora gráfica
+
+Pediste (por voz) el sonido, el farol detallado y las mejoras gráficas, y diste permiso para descargar lo necesario.
+
+## Hecho
+
+- **Sonido** (`src/sonido/sonido.ts`): pasos distintos en piedra, mármol (escalera) y madera (entreplanta), caída tras un salto, abrir y cerrar un libro, pasar página, crepitar de velas según lo cerca que estén y eco de sala. Volumen y silencio en la portada; tecla `N`.
+- **Pasar página** = pasar al libro de al lado del estante: botones «Anterior / Siguiente» en la ficha y flechas `←` `→`.
+- **Farol** de bronce en la mano en lugar de la vela: anilla, tejadillo, montantes con remaches, cuatro vidrios con cruceta, portezuela y vela dentro. Se mece al andar. Tecla `F`.
+- **Calidad alta** (por defecto): la luz del farol proyecta sombras, resplandor en llamas y pantalla, viñeta y grano. **Calidad baja**: sin nada de eso.
+- **Polvo** flotando en la sala (en las dos calidades).
+- **Texturas fotografiadas CC0** de Poly Haven para suelo, muros, tarima, madera y escalera (10 archivos, unos 6 MB, en `public/texturas/`).
+
+## Decisiones
+
+1. **Los sonidos se generan por código, no se descargaron.** No encontré una fuente CC0 de sonidos con direcciones que pudiera comprobar sin cuenta, y no quise inventarlas. Suenan más sintéticos que una grabación. Si me pasas o apruebas una fuente concreta, se cambian sin tocar el resto.
+2. **No se descargaron modelos 3D** (estatuas, ánforas…): el farol y la mano están hechos por código. Queda pendiente.
+3. **Sigue sin haber materiales con brillo (PBR):** se mantiene el material mate para no cargar la gráfica; las fotos aportan color y relieve.
+4. **Solo la luz del farol proyecta sombras**, no las velas fijas: cada luz con sombra obliga a dibujar la escena seis veces más.
+5. **Calidad alta por defecto.** Si va a tirones, Baja está a un clic en la portada.
+6. El resplandor usa los pases que ya trae three.js; no se añadió ninguna dependencia.
+
+## Comprobado (navegador del panel de Claude)
+
+- `npm run build` y `npm test` (27 pruebas) correctos.
+- Pasos: andando de la entrada a la entreplanta se lanzaron 6 de piedra, 6 de mármol y 11 de madera. Abrir, pasar (2 veces) y cerrar un libro lanzan cada uno su sonido.
+- Farol, sombras, resplandor, texturas y calidad baja vistos en capturas.
+- Medidas con 745 libros: alta, unas 180 draw calls y 214.000 triángulos (las sombras repiten la escena); baja, unas 100 draw calls y 49.000 triángulos.
+
+## Sin comprobar
+
+- **Cómo suena de verdad:** el panel de pruebas no tiene altavoces; solo se comprobó que cada sonido se lanza cuando toca. Puede que haya que ajustar volúmenes o timbres a tu gusto.
+- Fps reales en tu gráfica con la calidad alta.
+- Captura del ratón, como en las tandas anteriores.

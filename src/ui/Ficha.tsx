@@ -8,6 +8,16 @@ const MAX_TEXTO = 200 * 1024;
 
 type Vista = { tipo: 'nada' } | { tipo: 'cargando' } | { tipo: 'texto'; texto: string; recortado: boolean } | { tipo: 'media' } | { tipo: 'error'; mensaje: string };
 
+/** Abre el libro que está al lado en el estante (el orden en que están colocados). */
+function vecino(paso: number) {
+  const s = useEstado.getState();
+  const orden = s.distribucion?.libros;
+  if (!orden?.length || s.seleccionado === null) return;
+  const i = orden.findIndex((l) => l.indice === s.seleccionado);
+  if (i < 0) return;
+  useEstado.setState({ seleccionado: orden[(i + paso + orden.length) % orden.length].indice });
+}
+
 /** Ficha de un archivo: información, documentación del formato y acciones. */
 export function Ficha() {
   const indice = useEstado((s) => s.seleccionado);
@@ -30,6 +40,11 @@ export function Ficha() {
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !document.pointerLockElement) cerrar();
+      // Flechas: pasar al libro de al lado (salvo si se está usando un reproductor o un campo).
+      const t = e.target;
+      if (t instanceof HTMLMediaElement || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) return;
+      if (e.key === 'ArrowLeft') vecino(-1);
+      else if (e.key === 'ArrowRight') vecino(1);
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
@@ -184,6 +199,14 @@ export function Ficha() {
         </div>
 
         <footer className="ficha-pie">
+          <span className="vecinos">
+            <button onClick={() => vecino(-1)} aria-label="Libro anterior del estante" title="Libro anterior (←)">
+              ← Anterior
+            </button>
+            <button onClick={() => vecino(1)} aria-label="Libro siguiente del estante" title="Libro siguiente (→)">
+              Siguiente →
+            </button>
+          </span>
           {desde === 'paseo' ? (
             <button className="principal" onClick={() => useEstado.getState().entrar()}>
               Volver a la biblioteca

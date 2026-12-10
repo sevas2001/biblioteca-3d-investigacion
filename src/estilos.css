@@ -99,3 +99,7 @@ button.mas { margin-top: 1rem; }
 .buscar { font: inherit; padding: 0.35em 0.5em; border: 1px solid #b9a888; border-radius: 6px; width: 100%; background: #fff; }
 .ficha-pie { gap: 1rem; align-items: center; }
 .atajos { margin: 0 auto 0 0; }
+
+/* Ajustes y vecinos de la ficha */
+.ajuste { display: flex; align-items: center; gap: 0.6rem; margin: 0.4rem 0; flex-wrap: wrap; }
+.vecinos { display: inline-flex; gap: 0.4rem; margin-right: auto; }

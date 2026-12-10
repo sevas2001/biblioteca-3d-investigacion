@@ -6,6 +6,7 @@ import { Raycaster, Vector2 } from 'three';
 import type { PointerLockControls as PointerLockControlsImpl } from 'three-stdlib';
 import { alternarPausa, alternarSilencio, saltar } from '../cine/video';
 import { useEstado } from '../estado';
+import { alternarSilencioEfectos } from '../sonido/sonido';
 import { SALIDA } from './planos';
 
 const TECLAS = [
@@ -188,6 +189,7 @@ function Interaccion() {
       else if (e.code === 'Comma') saltar(-10);
       else if (e.code === 'Period') saltar(10);
       else if (e.code === 'KeyM') alternarSilencio();
+      else if (e.code === 'KeyN') alternarSilencioEfectos();
       else if (e.code === 'KeyF') useEstado.setState((s) => ({ velaEnMano: !s.velaEnMano }));
     };
     window.addEventListener('mousedown', raton);

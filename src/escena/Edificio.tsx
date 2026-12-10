@@ -10,10 +10,15 @@ import {
   LatheGeometry,
   Matrix4,
   MeshLambertMaterial,
+  RepeatWrapping,
+  SRGBColorSpace,
+  type Texture,
+  TextureLoader,
   Quaternion,
   Vector2,
   Vector3,
 } from 'three';
+import { ALTA } from '../calidad';
 import { useEstado } from '../estado';
 import { geometriaDeCajas, unirGeometrias, uvEnMetros } from './geometria';
 import {
@@ -40,6 +45,43 @@ import { artesonado, estrias, losas, madera, marmol, papiro, sillares, tarima, t
 const matrizHueco = (x: number, y: number, z: number, rotY: number) =>
   new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(0, rotY, 0)), new Vector3(1, 1, 1));
 
+/**
+ * Texturas fotografiadas (Poly Haven, CC0; ver public/texturas/LICENCIA.md).
+ * Sustituyen a la textura pintada por código cuando terminan de cargar; si
+ * alguna falla, se queda la procedural.
+ */
+const FOTOS = {
+  suelo: { nombre: 'monastery_stone_floor', metros: 1.8 },
+  pared: { nombre: 'large_sandstone_blocks', metros: 3 },
+  tarima: { nombre: 'dark_wooden_planks', metros: 2 },
+  madera: { nombre: 'dark_wood', metros: 2 },
+  marmol: { nombre: 'marble_01', metros: 1.5 },
+} as const;
+const cargador = new TextureLoader();
+
+function vestir(m: MeshLambertMaterial, foto: keyof typeof FOTOS, relieve = 1, repetir?: [number, number]) {
+  const { nombre, metros } = FOTOS[foto];
+  const preparar = (t: Texture, color: boolean) => {
+    t.wrapS = t.wrapT = RepeatWrapping;
+    if (repetir) t.repeat.set(...repetir);
+    else t.repeat.set(1 / metros, 1 / metros);
+    t.anisotropy = 8;
+    if (color) t.colorSpace = SRGBColorSpace;
+    return t;
+  };
+  cargador.load(`/texturas/${nombre}_diff.jpg`, (t) => {
+    m.map = preparar(t, true);
+    m.needsUpdate = true;
+  });
+  cargador.load(`/texturas/${nombre}_nor_gl.jpg`, (t) => {
+    m.normalMap = preparar(t, false);
+    m.normalScale = new Vector2(relieve, relieve);
+    m.bumpMap = null;
+    m.needsUpdate = true;
+  });
+  return m;
+}
+
 /** Un material mate por tipo de superficie. Lambert: barato con varias luces. */
 function crearMateriales(): Record<Material, MeshLambertMaterial> {
   const con = (par: { map: MeshLambertMaterial['map']; bump?: MeshLambertMaterial['bumpMap'] }, relieve: number, color = '#ffffff') =>
@@ -47,13 +89,13 @@ function crearMateriales(): Record<Material, MeshLambertMaterial> {
   const roble = madera(101, 26, 22);
   const nogal = madera(202, 20, 11);
   return {
-    suelo: con(losas(), 3),
-    tarima: con(tarima(), 2),
-    pared: con(sillares(), 1.5, '#d9c8a8'),
+    suelo: vestir(con(losas(), 3, '#cdbfa8'), 'suelo', 1.2),
+    tarima: vestir(con(tarima(), 2, '#d8c2a0'), 'tarima', 1),
+    pared: vestir(con(sillares(), 1.5, '#d9c8a8'), 'pared', 1.3),
     techo: con(artesonado(), 4),
-    madera: con(roble, 1.5),
-    maderaOscura: con(nogal, 1.5),
-    peldano: con(marmol(), 0),
+    madera: vestir(con(roble, 1.5, '#e8cfa6'), 'madera', 0.8),
+    maderaOscura: vestir(con(nogal, 1.5, '#8a765c'), 'madera', 0.8),
+    peldano: vestir(con(marmol(), 0, '#d9cdb8'), 'marmol', 0.6),
     barandilla: new MeshLambertMaterial({ color: '#7d5a24', emissive: '#2a1a05' }),
     tela: con(tela(), 3),
   };
@@ -184,7 +226,7 @@ function Rollos() {
 }
 
 /** InstancedMesh estático a partir de una lista de matrices. */
-export function Instancias({ geometria, material, matrices, colores }: { geometria: BufferGeometry; material: MeshLambertMaterial; matrices: Matrix4[]; colores?: Color[] }) {
+export function Instancias({ geometria, material, matrices, colores, sombra = true }: { geometria: BufferGeometry; material: MeshLambertMaterial; matrices: Matrix4[]; colores?: Color[]; sombra?: boolean }) {
   const ref = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
     const m = ref.current;
@@ -197,7 +239,7 @@ export function Instancias({ geometria, material, matrices, colores }: { geometr
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
     m.computeBoundingSphere();
   }, [matrices, colores]);
-  return <instancedMesh ref={ref} args={[geometria, material, matrices.length]} />;
+  return <instancedMesh ref={ref} args={[geometria, material, matrices.length]} castShadow={ALTA && sombra} receiveShadow={ALTA && sombra} />;
 }
 
 export function Edificio() {
@@ -216,7 +258,7 @@ export function Edificio() {
     <>
       <group ref={grupo}>
         {geometrias.map(([mat, g]) => (
-          <mesh key={mat} geometry={g} material={materiales[mat]} />
+          <mesh key={mat} geometry={g} material={materiales[mat]} castShadow={ALTA && mat !== 'techo'} receiveShadow={ALTA} />
         ))}
       </group>
       <Columnas />

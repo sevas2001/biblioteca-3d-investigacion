@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { BoxGeometry, Color, Euler, InstancedBufferAttribute, type InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import { resolverTipo } from '../catalogo/tiposArchivo';
+import { ALTA } from '../calidad';
 import { useEstado } from '../estado';
 import { azarDe } from './distribucion';
 import { lomos, VARIANTES_LOMO } from './texturas';
@@ -125,7 +126,7 @@ export function Libros() {
   if (!libros.length) return null;
   return (
     <>
-      <instancedMesh key={`t${libros.length}`} ref={tapas} args={[geometria, material, libros.length]} frustumCulled={false} />
+      <instancedMesh key={`t${libros.length}`} ref={tapas} args={[geometria, material, libros.length]} frustumCulled={false} castShadow={ALTA} receiveShadow={ALTA} />
       <instancedMesh key={`p${libros.length}`} ref={paginas} args={[geometriaPaginas, materialPaginas, libros.length]} frustumCulled={false} />
     </>
   );

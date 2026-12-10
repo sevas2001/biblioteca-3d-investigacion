@@ -2,13 +2,17 @@ import { Canvas } from '@react-three/fiber';
 import { Suspense, useEffect, useState } from 'react';
 import { Cine } from './escena/Cine';
 import { Edificio } from './escena/Edificio';
+import { Efectos, Polvo } from './escena/Efectos';
 import { Jugador } from './escena/Jugador';
 import { Libros } from './escena/Libros';
 import { Metricas } from './escena/Metricas';
 import { Mano } from './escena/Mano';
 import { Rotulos } from './escena/Rotulos';
+import { Sonidos } from './escena/Sonidos';
 import { Velas } from './escena/Velas';
+import { ALTA } from './calidad';
 import { useEstado } from './estado';
+import { despertar } from './sonido/sonido';
 import { Cartelera } from './ui/Cartelera';
 import { Ficha } from './ui/Ficha';
 import { Lista } from './ui/Lista';
@@ -19,8 +23,8 @@ function Luces() {
   return (
     <>
       {/* Un punto de azul en la luz general hace que la de las velas parezca más cálida. */}
-      <hemisphereLight args={['#4b4a66', '#140d08', 0.7]} />
-      <ambientLight color="#2c2420" intensity={0.6} />
+      <hemisphereLight args={['#4b4a66', '#140d08', 1.1]} />
+      <ambientLight color="#2c2420" intensity={1} />
     </>
   );
 }
@@ -79,8 +83,16 @@ export function App() {
         useEstado.setState({ vista: s.vista === 'lista' ? 'portada' : 'lista' });
       }
     };
+    // El navegador solo deja sonar tras un gesto: cualquier clic o tecla despierta el audio.
+    const gesto = () => despertar();
     window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
+    window.addEventListener('pointerdown', gesto);
+    window.addEventListener('keydown', gesto);
+    return () => {
+      window.removeEventListener('keydown', tecla);
+      window.removeEventListener('pointerdown', gesto);
+      window.removeEventListener('keydown', gesto);
+    };
   }, []);
 
   if (error) return <p className="error-fatal">No se pudo cargar la biblioteca: {error}</p>;
@@ -93,6 +105,7 @@ export function App() {
         camera={{ fov: 70, near: 0.05, far: 80 }}
         dpr={[1, 1.5]}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
+        shadows={ALTA}
         aria-label="Biblioteca en 3D"
       >
         <color attach="background" args={['#0b0705']} />
@@ -106,6 +119,9 @@ export function App() {
           <Cine />
           <Jugador />
           <Mano />
+          <Sonidos />
+          <Polvo />
+          {ALTA && <Efectos />}
           <Metricas />
         </Suspense>
       </Canvas>
