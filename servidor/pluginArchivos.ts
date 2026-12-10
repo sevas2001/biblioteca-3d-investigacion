@@ -6,6 +6,7 @@
  * - GET  /api/archivo/:id      → contenido de un archivo del catálogo, buscado por id.
  * - GET  /api/carpetas         → carpetas configuradas.
  * - GET  /api/colocacion       → libros cambiados de estante a mano.
+ * - GET  /api/eventos          → avisos en directo (Server-Sent Events): «catalogo» cuando cambian los archivos.
  * Cambios (solo desde la propia página, ver `peticionPropia`):
  * - POST /api/carpetas         → { ruta } añade una carpeta y regenera el catálogo.
  * - POST /api/carpetas/quitar  → { ruta } la quita y regenera.
@@ -14,17 +15,21 @@
  * - POST /api/colocacion       → { id, hueco, balda } deja un libro en una balda;
  *                                { id, quitar: true } lo devuelve a su sitio; { vaciar: true } los devuelve todos.
  *
+ * El servidor vigila las carpetas configuradas: si aparece, cambia o se borra
+ * un archivo, rehace el catálogo solo y avisa a las páginas abiertas.
+ *
  * Los archivos nunca se piden por ruta: solo por un id que esté en el
  * catálogo, y se comprueba que la ruta resultante siga dentro de la carpeta
  * raíz. Las respuestas llevan `nosniff` y, salvo PDF, `Content-Security-Policy:
  * sandbox` para que un HTML o SVG del disco no pueda ejecutar scripts aquí.
  */
 import { execFile } from 'node:child_process';
-import { createReadStream, promises as fs } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, type FSWatcher, promises as fs, watch } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import type { Connect, Plugin } from 'vite';
-import { guardarConfig, leerConfig, motivoRechazo, regenerarDesdeConfig } from '../scripts/catalogo-lib.mjs';
+import { guardarConfig, IGNORAR_ARCHIVOS, IGNORAR_CARPETAS, leerConfig, motivoRechazo, regenerarDesdeConfig } from '../scripts/catalogo-lib.mjs';
 import type { Catalogo, Elemento } from '../src/catalogo/esquema.ts';
 import { validarCatalogo } from '../src/catalogo/esquema.ts';
 import { MIME } from '../src/catalogo/tiposArchivo.ts';
@@ -87,7 +92,32 @@ function colocacionLimpia(dato: unknown): Colocacion {
   return out;
 }
 
-export function pluginArchivos(raizProyecto: string, opciones: { regenerarAlArrancar?: boolean; selector?: () => Promise<string | null> } = {}): Plugin {
+/** Lo que cuenta de un catálogo para saber si ha cambiado (la fecha en que se generó no cuenta). */
+function huella(catalogo: Catalogo | undefined): string {
+  if (!catalogo) return '';
+  const h = createHash('sha1');
+  for (const f of catalogo.fuentes) h.update(`${f.id}\n`);
+  for (const e of catalogo.elementos) h.update(`${e.id}|${e.tamano}|${e.modificado}\n`);
+  return h.digest('hex');
+}
+
+/** ¿Es un cambio en algo que el catálogo no recoge (archivos ocultos, node_modules…)? */
+function cambioIgnorado(archivo: string | null): boolean {
+  if (!archivo) return false;
+  const partes = archivo.split(/[\\/]/);
+  return partes.some((p) => p.startsWith('.') || IGNORAR_CARPETAS.has(p)) || IGNORAR_ARCHIVOS.has(partes[partes.length - 1].toLowerCase());
+}
+
+export interface OpcionesPlugin {
+  regenerarAlArrancar?: boolean;
+  selector?: () => Promise<string | null>;
+  /** Vigilar las carpetas y rehacer el catálogo cuando cambien (por defecto, sí). */
+  vigilar?: boolean;
+  /** Cuánto esperar tras el último cambio antes de rehacer el catálogo (ms). */
+  esperaVigilancia?: number;
+}
+
+export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = {}): Plugin & { cerrar: () => void } {
   const rutaCatalogo = path.join(raizProyecto, 'catalogo', 'catalogo.json');
   // No se sube a git: guarda ids de archivos privados.
   const rutaColocacion = path.join(raizProyecto, 'biblioteca.colocacion.json');
@@ -155,6 +185,81 @@ export function pluginArchivos(raizProyecto: string, opciones: { regenerarAlArra
     return r;
   }
 
+  // -------------------------------------------------------------------------
+  // Avisos en directo y vigilancia de las carpetas.
+  const oyentes = new Set<ServerResponse>();
+  const vigilantes = new Map<string, FSWatcher>();
+  let pendiente: ReturnType<typeof setTimeout> | null = null;
+  let latido: ReturnType<typeof setInterval> | null = null;
+
+  function avisar(evento: string, dato: unknown) {
+    for (const res of oyentes) res.write(`event: ${evento}\ndata: ${JSON.stringify(dato)}\n\n`);
+  }
+
+  function eventos(req: IncomingMessage, res: ServerResponse) {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+    res.write(': conectado\n\n');
+    oyentes.add(res);
+    // Un comentario de vez en cuando mantiene viva la conexión.
+    latido ??= setInterval(() => oyentes.forEach((r) => r.write(': sigo aquí\n\n')), 25_000);
+    latido.unref?.();
+    req.on('close', () => oyentes.delete(res));
+  }
+
+  /** Alguien ha tocado una carpeta: se espera a que termine y se rehace el catálogo una sola vez. */
+  function programarActualizacion() {
+    if (pendiente) clearTimeout(pendiente);
+    pendiente = setTimeout(() => {
+      pendiente = null;
+      void enCola(async () => {
+        const antes = huella((await cargar().catch(() => null))?.catalogo);
+        const r = await regenerarDesdeConfig(raizProyecto);
+        const ahora = huella((await cargar().catch(() => null))?.catalogo);
+        if (ahora !== antes) avisar('catalogo', { archivos: r.archivos });
+      }).catch(() => {});
+    }, opciones.esperaVigilancia ?? 1500);
+    pendiente.unref?.();
+  }
+
+  /** Pone un vigilante en cada carpeta configurada y quita los de las que ya no lo están. */
+  async function vigilar() {
+    if (opciones.vigilar === false) return;
+    const config = await leerConfig(raizProyecto);
+    const quiero = new Set(config.carpetas.map((c) => path.resolve(c)));
+    for (const [carpeta, v] of vigilantes) {
+      if (quiero.has(carpeta)) continue;
+      v.close();
+      vigilantes.delete(carpeta);
+    }
+    for (const carpeta of quiero) {
+      if (vigilantes.has(carpeta)) continue;
+      try {
+        const v = watch(carpeta, { recursive: true }, (_tipo, archivo) => {
+          if (!cambioIgnorado(archivo)) programarActualizacion();
+        });
+        // Si la carpeta desaparece o el sistema deja de avisar, se suelta sin tirar el servidor.
+        v.on('error', () => {
+          v.close();
+          vigilantes.delete(carpeta);
+        });
+        v.unref();
+        vigilantes.set(carpeta, v);
+      } catch {
+        /* carpeta que no se puede vigilar: queda el botón «Actualizar» */
+      }
+    }
+  }
+
+  function cerrar() {
+    if (pendiente) clearTimeout(pendiente);
+    if (latido) clearInterval(latido);
+    pendiente = latido = null;
+    for (const v of vigilantes.values()) v.close();
+    vigilantes.clear();
+    for (const res of oyentes) res.end();
+    oyentes.clear();
+  }
+
   const mismaRuta = (a: string, b: string) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
 
   async function anadirCarpeta(ruta: unknown) {
@@ -164,7 +269,9 @@ export function pluginArchivos(raizProyecto: string, opciones: { regenerarAlArra
     const config = await leerConfig(raizProyecto);
     if (!config.carpetas.some((c) => mismaRuta(path.resolve(c), abs))) config.carpetas.push(abs);
     await guardarConfig(raizProyecto, config);
-    return regenerarDesdeConfig(raizProyecto);
+    const r = await regenerarDesdeConfig(raizProyecto);
+    await vigilar();
+    return r;
   }
 
   async function leerColocacion(): Promise<Colocacion> {
@@ -210,7 +317,9 @@ export function pluginArchivos(raizProyecto: string, opciones: { regenerarAlArra
             const objetivo = path.resolve(cuerpo.ruta);
             config.carpetas = config.carpetas.filter((c) => !mismaRuta(path.resolve(c), objetivo));
             await guardarConfig(raizProyecto, config);
-            return regenerarDesdeConfig(raizProyecto);
+            const r = await regenerarDesdeConfig(raizProyecto);
+            await vigilar();
+            return r;
           }),
         );
       case '/api/carpetas/elegir': {
@@ -288,6 +397,7 @@ export function pluginArchivos(raizProyecto: string, opciones: { regenerarAlArra
         return enviarJson(res, 200, { carpetas: config.carpetas, selector: process.platform === 'win32' });
       }
       if (url.pathname === '/api/colocacion') return enviarJson(res, 200, { libros: await leerColocacion() });
+      if (url.pathname === '/api/eventos' && req.method === 'GET') return eventos(req, res);
       const m = /^\/api\/archivo\/([0-9a-f]{16})$/.exec(url.pathname);
       if (m) return servirArchivo(req, res, m[1], url.searchParams.has('descargar'));
       throw new ErrorPeticion(404, 'Ruta desconocida.');
@@ -300,6 +410,7 @@ export function pluginArchivos(raizProyecto: string, opciones: { regenerarAlArra
 
   const alArrancar = async (avisar: (m: string) => void) => {
     if (opciones.regenerarAlArrancar === false) return;
+    void vigilar();
     try {
       const r = await regenerarDesdeConfig(raizProyecto);
       if (r.carpetas.length) avisar(`Biblioteca: ${r.archivos} archivos de ${r.carpetas.length} carpeta(s).`);
@@ -314,11 +425,14 @@ export function pluginArchivos(raizProyecto: string, opciones: { regenerarAlArra
     name: 'biblioteca-archivos-locales',
     configureServer(server) {
       server.middlewares.use(middleware);
+      server.httpServer?.once('close', cerrar);
       void alArrancar((m) => server.config.logger.info(m));
     },
     configurePreviewServer(server) {
       server.middlewares.use(middleware);
+      server.httpServer?.once('close', cerrar);
       void alArrancar((m) => server.config.logger.info(m));
     },
+    cerrar,
   };
 }

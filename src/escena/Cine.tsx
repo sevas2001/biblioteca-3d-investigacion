@@ -34,12 +34,10 @@ export function Cine() {
     return () => useEstado.setState({ pantalla: null });
   }, []);
 
-  // Si cambia el catálogo, los índices ya no valen: se apaga el proyector.
-  const primera = useRef(true);
+  // Si al cambiar el catálogo la película en pantalla ya no está (estado.ts la busca por su id), se apaga el proyector.
   useEffect(() => {
-    if (primera.current) primera.current = false;
-    else detener();
-  }, [catalogo]);
+    if (useEstado.getState().cine.indice === null && video.getAttribute('src')) detener();
+  }, [catalogo, video]);
   useEffect(() => () => textura.dispose(), [textura]);
 
   // El vídeo se encaja en la pantalla 16:9 con franjas negras si hace falta.

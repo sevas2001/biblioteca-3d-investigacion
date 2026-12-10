@@ -9,6 +9,8 @@ export interface ResultadoRegenerar {
 }
 export const VERSION_CATALOGO: 1;
 export const NOMBRE_CONFIG: string;
+export const IGNORAR_CARPETAS: Set<string>;
+export const IGNORAR_ARCHIVOS: Set<string>;
 export function construirCatalogo(
   raices: string[],
   opciones?: { maximo?: number; ocultos?: boolean; avisar?: (m: string) => void },

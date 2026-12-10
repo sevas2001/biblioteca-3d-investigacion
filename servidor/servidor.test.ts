@@ -14,6 +14,7 @@ let base: string;
 let catalogo: Awaited<ReturnType<typeof construirCatalogo>>;
 let proyecto: string;
 let elegida: string | null = null;
+let cerrarPlugin = () => {};
 
 beforeAll(async () => {
   dir = mkdtempSync(path.join(os.tmpdir(), 'biblioteca-test-'));
@@ -37,7 +38,8 @@ beforeAll(async () => {
   const manipulado = { ...catalogo.elementos[0], id: 'ffffffffffffffff', rutaRelativa: '../secreto.txt', nombre: 'secreto.txt' };
   writeFileSync(rutaCat, JSON.stringify({ ...catalogo, elementos: [...catalogo.elementos, manipulado] }));
 
-  const plugin = pluginArchivos(proyecto, { regenerarAlArrancar: false, selector: async () => elegida });
+  const plugin = pluginArchivos(proyecto, { regenerarAlArrancar: false, selector: async () => elegida, esperaVigilancia: 150 });
+  cerrarPlugin = plugin.cerrar;
   const pila: ((req: http.IncomingMessage, res: http.ServerResponse, next: () => void) => void)[] = [];
   (plugin.configureServer as (s: unknown) => void)({ middlewares: { use: (f: (typeof pila)[number]) => pila.push(f) }, config: { logger: { info() {} } } });
   servidor = http.createServer((req, res) =>
@@ -51,6 +53,8 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
+  cerrarPlugin();
+  servidor?.closeAllConnections?.();
   servidor?.close();
   rmSync(dir, { recursive: true, force: true });
 });
@@ -179,6 +183,45 @@ describe('carpetas configurables', () => {
     writeFileSync(path.join(carpeta, 'nuevo.md'), '# nuevo');
     expect((await (await post('/api/catalogo/actualizar')).json()).archivos).toBe(3);
   });
+  it('vigila la carpeta: un archivo nuevo rehace el catálogo y avisa a la página', async () => {
+    const control = new AbortController();
+    const r = await fetch(`${base}/api/eventos`, { signal: control.signal });
+    expect(r.headers.get('content-type')).toContain('text/event-stream');
+    const lector = r.body!.getReader();
+    const texto = new TextDecoder();
+    let recibido = '';
+    // Una sola lectura pendiente cada vez: si vence el plazo, la misma lectura sigue valiendo para la espera siguiente.
+    let lectura: ReturnType<typeof lector.read> | null = null;
+    const hasta = async (patron: RegExp, ms: number) => {
+      const fin = Date.now() + ms;
+      while (!patron.test(recibido) && Date.now() < fin) {
+        lectura ??= lector.read();
+        const trozo = await Promise.race([lectura, new Promise<null>((ok) => setTimeout(() => ok(null), fin - Date.now()))]);
+        if (!trozo) break;
+        lectura = null;
+        if (trozo.done) break;
+        recibido += texto.decode(trozo.value, { stream: true });
+      }
+      return patron.test(recibido);
+    };
+    try {
+      expect(await hasta(/conectado/, 2000)).toBe(true);
+      // Lo que el catálogo no recoge (archivos ocultos) no provoca avisos…
+      writeFileSync(path.join(carpeta, '.borrador'), 'x');
+      expect(await hasta(/event: catalogo/, 700)).toBe(false);
+      // …un archivo de verdad, sí.
+      writeFileSync(path.join(carpeta, 'sub', 'vigilado.txt'), 'hola');
+      expect(await hasta(/event: catalogo\ndata: \{"archivos":4\}/, 5000)).toBe(true);
+      const cat = (await (await fetch(`${base}/api/catalogo`)).json()) as { elementos: { nombre: string }[] };
+      expect(cat.elementos.some((e) => e.nombre === 'vigilado.txt')).toBe(true);
+    } finally {
+      control.abort();
+      rmSync(path.join(carpeta, 'sub', 'vigilado.txt'), { force: true });
+      rmSync(path.join(carpeta, '.borrador'), { force: true });
+      // Se deja pasar el aviso del borrado para que no se cruce con la prueba siguiente.
+      await new Promise((ok) => setTimeout(ok, 600));
+    }
+  }, 15_000);
   it('el selector añade la carpeta elegida y respeta la cancelación', async () => {
     elegida = null;
     expect(await (await post('/api/carpetas/elegir')).json()).toEqual({ cancelado: true });

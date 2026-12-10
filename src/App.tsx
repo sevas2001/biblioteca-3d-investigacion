@@ -121,6 +121,36 @@ export function App() {
     };
   }, []);
 
+  // El servidor local avisa cuando cambian los archivos de las carpetas: se recarga el catálogo sin tocar nada más.
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return;
+    const fuente = new EventSource('/api/eventos');
+    let reloj: ReturnType<typeof setTimeout> | undefined;
+    let abierta = false;
+    fuente.onopen = () => (abierta = true);
+    // Sin servidor local (página estática) no hay avisos: se deja de intentar.
+    fuente.onerror = () => {
+      if (!abierta) fuente.close();
+    };
+    fuente.addEventListener('catalogo', (e) => {
+      const { archivos } = JSON.parse((e as MessageEvent<string>).data) as { archivos: number };
+      useEstado
+        .getState()
+        .recargar()
+        .then(() => {
+          useEstado.setState({ avisoCatalogo: `Biblioteca actualizada: ${archivos} archivo${archivos === 1 ? '' : 's'}` });
+          clearTimeout(reloj);
+          reloj = setTimeout(() => useEstado.setState({ avisoCatalogo: undefined }), 6000);
+        })
+        .catch(() => {});
+    });
+    return () => {
+      clearTimeout(reloj);
+      fuente.close();
+    };
+  }, []);
+  const avisoCatalogo = useEstado((s) => s.avisoCatalogo);
+
   if (error) return <p className="error-fatal">No se pudo cargar la biblioteca: {error}</p>;
   if (!catalogo) return <p className="cargando">Cargando el catálogo…</p>;
 
@@ -163,6 +193,11 @@ export function App() {
         </Suspense>
       </Canvas>
       <Reticula />
+      {avisoCatalogo && (
+        <div className="aviso-flotante" role="status">
+          {avisoCatalogo}
+        </div>
+      )}
       <pre id="metricas" className="metricas" hidden={!metricasVisibles} aria-hidden="true" />
       {vista === 'portada' && seleccionado === null && !cartelera && <Portada />}
       {vista === 'lista' && <Lista />}

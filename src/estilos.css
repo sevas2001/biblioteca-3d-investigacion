@@ -105,3 +105,4 @@ button.mas { margin-top: 1rem; }
 .vecinos { display: inline-flex; gap: 0.4rem; margin-right: auto; }
 
 .acciones.colocar { margin-top: 0.7rem; }
+.aviso-flotante { position: fixed; right: 14px; top: 14px; background: rgba(20, 14, 9, 0.85); color: var(--papel); border-left: 3px solid var(--oro); padding: 0.45em 0.9em; border-radius: 6px; z-index: 12; pointer-events: none; }

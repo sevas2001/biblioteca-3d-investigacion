@@ -49,6 +49,8 @@ interface Estado {
   /** Balda a la que apunta la retícula mientras se lleva un libro. */
   apuntado: { hueco: number; balda: number } | null;
   avisoColocar?: string;
+  /** Mensaje pasajero: la biblioteca se acaba de actualizar sola. */
+  avisoCatalogo?: string;
   /** Lleva la vela en la mano al pasear (tecla F). */
   velaEnMano: boolean;
   errorPuntero?: string;
@@ -106,8 +108,28 @@ export const useEstado = create<Estado>()((set, get) => {
   recargar: async () => {
     const [{ catalogo, origen, aviso }, guardada] = await Promise.all([cargarCatalogo(), leerColocacion()]);
     const huecos = calcularHuecos();
-    const colocacion = guardada ?? get().colocacion;
-    set({ catalogo, origen, aviso, huecos, colocacion, distribucion: distribuir(catalogo, huecos, colocacion), seleccionado: null, mirando: null, llevando: null, apuntado: null });
+    const antes = get();
+    const colocacion = guardada ?? antes.colocacion;
+    // Los índices cambian con el catálogo: la ficha abierta y la película en pantalla se siguen por su id.
+    const mismo = (i: number | null) => {
+      const id = i !== null ? antes.catalogo?.elementos[i]?.id : undefined;
+      const nuevo = id ? catalogo.elementos.findIndex((e) => e.id === id) : -1;
+      return nuevo >= 0 ? nuevo : null;
+    };
+    set({
+      catalogo,
+      origen,
+      aviso,
+      huecos,
+      colocacion,
+      distribucion: distribuir(catalogo, huecos, colocacion),
+      seleccionado: mismo(antes.seleccionado),
+      // Si la película ya no está en el catálogo, Cine.tsx apaga el proyector.
+      cine: { ...antes.cine, indice: mismo(antes.cine.indice) },
+      mirando: null,
+      llevando: null,
+      apuntado: null,
+    });
   },
   abrirFicha: (indice, desde) => set({ seleccionado: indice, fichaDesde: desde }),
   cerrarFicha: () => set((s) => ({ seleccionado: null, vista: s.fichaDesde === 'lista' ? 'lista' : 'portada' })),

@@ -95,7 +95,7 @@ export function Carpetas() {
           {mensaje.texto}
         </p>
       )}
-      <p className="nota">Solo se leen nombres, tamaños y fechas. Nada sale de este ordenador.</p>
+      <p className="nota">Solo se leen nombres, tamaños y fechas. Nada sale de este ordenador. Si añades, cambias o borras archivos en estas carpetas, la biblioteca se pone al día sola en un par de segundos.</p>
     </section>
   );
 }
