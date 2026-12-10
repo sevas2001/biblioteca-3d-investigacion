@@ -274,3 +274,54 @@ Con Chrome sin ventana (`scripts/medir.mjs`), a 2380 × 1232 píxeles, desde la 
 - Que el ajuste de gráficos de Windows haga que Chrome use la 3060: lo comprobado es la opción `--force_high_performance_gpu`.
 - La resolución automática en navegadores sin cronómetro de gráfica (Firefox, Safari).
 - Fps con la pantalla del cine proyectando.
+
+---
+
+# Octava tanda: ábside, colocar a mano, refresco, sonidos, materiales y Jellyfin
+
+Encargo del dueño: aplicar todas las mejoras que quedaban apuntadas.
+
+## Hecho
+
+- **Arquitectura.** Ábside en el muro izquierdo con una estatua de 3,8 m sobre pedestal y cúpula de mosaico; exedra en el derecho con banco corrido y concha; nichos de rollos abiertos en los propios muros. Leones a los pies de la escalera.
+- **Colocar libros a mano.** Desde la ficha se coge un libro, se lleva en la mano y se deja en la balda a la que se apunte. El reparto automático rodea a los colocados a mano. Se guarda en `biblioteca.colocacion.json` (fuera de git).
+- **Refresco automático.** El servidor vigila las carpetas (`fs.watch` recursivo), agrupa los cambios durante 1,5 s, rehace el catálogo y avisa a la página por `/api/eventos` (Server-Sent Events).
+- **Sonidos grabados.** 22 grabaciones CC0 de Kenney (pasos de piedra y de madera, abrir, cerrar y dejar un libro, páginas, crujidos). La versión sintetizada queda de reserva.
+- **Materiales físicos** en calidad alta: rugosidad por superficie (con los mapas de Poly Haven), bronce metálico y reflejos de la sala.
+- **Jellyfin** en la sala de cine: conexión, lista y proyección, con conversión en el servidor si el navegador no lee el archivo.
+
+## Decisiones
+
+- **La colisión usa los muros sin nichos**, para que no se pueda saltar dentro de uno. El muro derecho tiene dos hojas para que sus nichos no asomen en el cine.
+- **Un libro colocado a mano se identifica por la estantería (planta, pared y posición), no por su número**: así sobrevive si cambia el edificio. Si la estantería ya no existe o la balda está llena, el libro vuelve al reparto normal.
+- **Los libros a mano van a la izquierda de la balda, por orden de llegada.** No se elige el hueco exacto dentro de la balda.
+- **Al refrescar el catálogo, la ficha abierta y la película en pantalla se siguen por su id**; antes, cualquier cambio de catálogo apagaba el proyector.
+- **Solo se avisa a la página si el catálogo cambia de verdad** (se compara una huella de ids, tamaños y fechas), y se ignoran los cambios en lo que el catálogo no recoge (ocultos, `node_modules`…).
+- **Las velas, el aire de la sala y el eco siguen sintetizados**: no se encontró una grabación CC0 en los paquetes usados. Las grabaciones se usan tal cual, sin recodificar; el volumen se iguala en el código.
+- **Materiales físicos solo en alta.** En baja sigue Lambert, que es lo que se midió para la gráfica integrada.
+- **De la foto de la sala solo se usa el reflejo**, no su luz ambiente (la iluminación ya estaba ajustada a mano), y se atenúa donde no llega la luz fija para que el cine a oscuras no brille.
+- **La luz fija da brillo como una sola luz desde su dirección media.** Es una aproximación: con varias lámparas alrededor el brillo sale de un punto intermedio.
+- **Jellyfin pasa siempre por el servidor local**: la llave no llega al navegador ni al repositorio, y no hay que tocar la configuración de CORS del servidor del amigo. La contraseña no se guarda.
+- **Sin hls.js**: en la especificación oficial de Jellyfin consultada (`jellyfin-openapi-stable.json`, que se declara versión 12.4.0) **no consta** una ruta de lista HLS de vídeo. Se usan `/Videos/{itemId}/stream` con `static=true` y, de reserva, `/Videos/{itemId}/stream.mp4` con `videoCodec=h264` y `audioCodec=aac`.
+- **Las películas de Jellyfin van a la cartelera, no a las estanterías.**
+- No se creó ninguna cuenta ni servicio: la conexión con Jellyfin la hace el dueño desde la ventana del cine.
+
+## Comprobado
+
+- `npm run build` y `npm test` (64 tests; 30 nuevos en esta tanda).
+- En el navegador (panel de la aplicación, RTX 3060):
+  - Ábside, exedra, nichos y leones se ven bien en alta y en baja. No se atraviesan el pedestal, el muro curvo, el banco ni los nichos; se puede rodear el pedestal. Desde el cine no se ven los nichos del muro.
+  - Cambiar un libro de estante: se ve en la mano, la balda se ilumina, queda donde se deja, sobrevive a recargar y «Devolver a su sitio» lo deshace.
+  - Refresco: al crear un archivo en la carpeta configurada, el libro aparece solo (de 6 a 7) con su aviso; al borrarlo, vuelve a 6.
+  - Sonidos: las 22 grabaciones se cargan y se usan al andar por piedra y por tarima.
+  - Materiales físicos: ~1–2,6 ms de gráfica por fotograma en alta.
+  - Jellyfin, **contra un servidor falso local**: contraseña mala rechazada, conexión, lista, proyección del original, paso automático a la versión convertida, vídeo en la pantalla del cine y desconexión (el archivo de la llave se borra).
+
+## Sin comprobar
+
+- **Jellyfin con un servidor de verdad.** El servidor falso responde como dice la especificación; un Jellyfin real puede diferir (formato exacto de las respuestas, permisos, conversión). No consta en la especificación si la versión convertida permite saltar en el tiempo.
+- **Cómo suenan** las grabaciones: se comprobó que se cargan y se disparan, no se han escuchado.
+- Los materiales físicos y la arquitectura nueva en la gráfica integrada (ahí se arranca en baja, que no los usa) y el banco de `scripts/medir.mjs` no se han vuelto a pasar.
+- La vigilancia de carpetas en unidades de red o discos externos (`fs.watch` puede no avisar ahí; queda el botón Actualizar).
+- El navegador real del dueño y mirar con el ratón (las pruebas mueven la cámara por programa).
+- El panel de pruebas baja a 1 fotograma por segundo cuando queda tapado; los tirones de ~1 s que se vieron al medir salen igual en baja sin estos cambios y se atribuyen a eso, pero no se ha confirmado en una ventana normal.

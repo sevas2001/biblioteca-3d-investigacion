@@ -20,23 +20,35 @@ Abre <http://localhost:5180>. En la portada, en **Tus carpetas**, pulsa **Añadi
 
 - **Entrar**: captura el ratón. `W A S D` o flechas para andar, `Mayús` correr, `Espacio` saltar, ratón para mirar.
 - **Abrir un libro**: apúntalo con la retícula (se ilumina y sale su nombre) y haz clic o pulsa `E`.
+- **Cambiar un libro de estante**: en su ficha, **Cambiar de estante**. Lo llevas en la mano; apunta a la balda que quieras (se ilumina) y haz clic o pulsa `E` para dejarlo. `Q` lo devuelve a donde estaba. Se guarda; **Devolver a su sitio** (en la ficha, o en la portada para todos) lo deshace.
 - **Farol en la mano**: alumbra lo que tienes cerca; `F` lo guarda o lo saca.
-- **Sonido**: pasos según el suelo, abrir y cerrar un libro, pasar al libro de al lado (`←` `→` en la ficha) y crepitar de velas. `N` lo silencia; el volumen está en la portada, en Ajustes.
-- **Calidad gráfica**: Alta (sombras y resplandor) o Baja, en Ajustes de la portada o con `?calidad=alta|baja`. Sin elección guardada, empieza en Baja si el navegador usa una gráfica integrada. La resolución se ajusta sola para ir fluido.
+- **Sonido**: pasos según el suelo, abrir y cerrar un libro, dejarlo en una balda, pasar al libro de al lado (`←` `→` en la ficha) y crepitar de velas. Pasos y libros son grabaciones; las velas y el eco los genera el navegador. `N` lo silencia; el volumen está en la portada, en Ajustes.
+- **Calidad gráfica**: Alta (sombras, resplandor y materiales físicos: mármol pulido, bronce metálico, reflejos de la sala) o Baja, en Ajustes de la portada o con `?calidad=alta|baja`. Sin elección guardada, empieza en Baja si el navegador usa una gráfica integrada. La resolución se ajusta sola para ir fluido.
 - **Sala de cine**: tras el arco de la pared derecha de la planta baja. Apunta a la pantalla y pulsa `E` para elegir uno de los vídeos de tus carpetas. Paseando: `P` pausa, `,` y `.` saltan 10 s, `M` silencia. También se puede proyectar desde la ficha de un vídeo.
+- **Jellyfin**: en la misma ventana del cine, abajo, se conecta con un servidor Jellyfin (dirección, usuario y contraseña) y se proyectan sus películas y episodios. Ver más abajo «Jellyfin».
 - **Esc** suelta el ratón; **L** abre la lista (búsqueda y filtros, sin 3D); **F3** muestra las métricas (fps, milisegundos de gráfica, resolución, qué gráfica se usa, draw calls, triángulos).
 - Parámetros de la URL: `?metricas` (panel abierto al empezar), `?escalera=peldanos` o `?escalera=rampa` (colisión de la escalera; por defecto rampa).
 
 ### El catálogo
 
-Las carpetas elegidas se guardan en `biblioteca.config.json` y el catálogo en `catalogo/catalogo.json`. **Ninguno de los dos se sube a git** porque contienen tus rutas. El catálogo se regenera al arrancar el servidor, al añadir o quitar una carpeta y con el botón **Actualizar**.
+Las carpetas elegidas se guardan en `biblioteca.config.json` y el catálogo en `catalogo/catalogo.json`. **Ninguno de los dos se sube a git** porque contienen tus rutas. El catálogo se regenera al arrancar el servidor, al añadir o quitar una carpeta, con el botón **Actualizar** y **solo, cuando añades, cambias o borras archivos en esas carpetas**: el servidor las vigila y la página abierta se pone al día en un par de segundos, sin recargar (sale un aviso arriba a la derecha).
+
+Los libros que cambias de estante a mano se guardan en `biblioteca.colocacion.json`, que tampoco se sube.
 
 También desde la terminal: `npm run catalogo` (regenera con las carpetas guardadas) o `npm run catalogo -- <carpeta> [<carpeta>...] [--max 5000]` (sustituye las carpetas).
 
 - Solo lee metadatos (nombre, tamaño, fechas). No abre el contenido.
 - No sigue enlaces simbólicos. Ignora archivos ocultos, `node_modules`, `.git`, `__pycache__`, entornos virtuales, `desktop.ini` y `Thumbs.db`.
 
-El formato del catálogo está en [src/catalogo/esquema.ts](src/catalogo/esquema.ts). Está pensado para que más adelante entren películas de Jellyfin como otra fuente.
+El formato del catálogo está en [src/catalogo/esquema.ts](src/catalogo/esquema.ts).
+
+### Jellyfin
+
+La página nunca habla con Jellyfin directamente: lo hace el servidor local ([servidor/jellyfin.ts](servidor/jellyfin.ts)). La contraseña se usa una sola vez para pedir una llave de acceso y no se guarda; la llave queda en `biblioteca.jellyfin.json`, **que no se sube a git**, y no llega al navegador. **Desconectar** avisa al servidor y borra ese archivo.
+
+Se pide a Jellyfin el archivo original; si el navegador no sabe leerlo (pasa con algunos MKV o con HEVC), se pide una vez la versión que convierte el propio servidor a MP4. Las películas de Jellyfin salen en la cartelera del cine, no en las estanterías.
+
+Las rutas usadas salen de la especificación oficial de Jellyfin y están listadas al principio de ese archivo. **No se ha probado con un servidor Jellyfin de verdad**, solo con uno falso que responde como dice la especificación. Si el servidor no usa https y está fuera de tu red, la contraseña viaja sin cifrar: la ventana avisa.
 
 ### Seguridad
 
@@ -49,7 +61,7 @@ El servidor local (`npm run dev` o `npm run preview`) solo escucha en `localhost
 | `npm run dev` | Servidor de desarrollo en el puerto 5180 |
 | `npm run build` | Comprueba tipos y genera `dist/` |
 | `npm run preview` | Sirve `dist/` en el puerto 5181, con el servidor de archivos |
-| `npm test` | Tests (vitest): planos, distribución, catálogo, tipos y servidor |
+| `npm test` | Tests (vitest): planos, distribución, colocación a mano, luz, sonidos, catálogo, servidor y Jellyfin |
 | `npm run catalogo` | Genera el catálogo desde carpetas |
 | `npm run ejemplo` | Regenera `public/catalogo-ejemplo.json` |
 
@@ -57,10 +69,11 @@ El servidor local (`npm run dev` o `npm run preview`) solo escucha en `localhost
 
 ```
 scripts/            generador del catálogo (Node) y del catálogo de ejemplo
-servidor/           plugin de Vite que sirve el catálogo y los archivos
+servidor/           plugin de Vite que sirve el catálogo y los archivos, vigila las carpetas y habla con Jellyfin
 src/catalogo/       esquema del catálogo, tipos de archivo, carga
 src/escena/         planos del edificio, texturas, reparto de libros, componentes 3D
-src/cine/           el proyector (<video> oculto)
+src/cine/           el proyector (<video> oculto) y el cliente de Jellyfin
+src/sonido/         motor de sonido (grabaciones y síntesis)
 src/ui/             portada, carpetas, ficha, cartelera y lista accesible
 docs/DECISIONES.md  decisiones tomadas y lo que falta comprobar
 ```
@@ -77,6 +90,7 @@ Si va lento, lo primero es mirar **qué gráfica usa el navegador** (sale en Aju
 Lo que hace la aplicación para ir fluida:
 
 - **Luz fija ya calculada** (`src/escena/luzFija.ts`): la luz de lámparas y candelabros se calcula una vez al arrancar y se guarda en una rejilla 3D; solo el farol y la pantalla del cine son luces en tiempo real.
+- **Materiales según la calidad** (`src/escena/materiales.ts`): físicos en alta, mate en baja. Los reflejos salen de una foto en 360° del propio edificio que se saca al arrancar (`src/escena/Entorno.tsx`), no de calcular reflejos en cada fotograma.
 - **Efectos en un solo pase grande** (`src/escena/Efectos.tsx`): el resplandor se calcula en copias pequeñas de la imagen.
 - **Resolución que se ajusta sola**: si la gráfica no llega, se dibuja con menos píxeles (nunca menos de la mitad) y se vuelve a subir cuando sobra. `?res=fija` lo desactiva.
 - En una gráfica integrada se quitan el antialias y el suavizado de la sombra.
@@ -97,7 +111,7 @@ Con una carpeta más al final, deja además una imagen de cada pieza para revisa
 
 ## Recursos de terceros
 
-Las texturas de `public/texturas/` y los modelos de `public/modelos/` (estatuas, bustos y vasijas) son de Poly Haven (CC0); el detalle está en [public/texturas/LICENCIA.md](public/texturas/LICENCIA.md) y [public/modelos/LICENCIA.md](public/modelos/LICENCIA.md). El resto de texturas y todos los sonidos se generan por código.
+Las texturas de `public/texturas/` y los modelos de `public/modelos/` (estatuas, bustos, leones y vasijas) son de Poly Haven (CC0); las grabaciones de `public/sonidos/` son de Kenney (CC0). El detalle está en [public/texturas/LICENCIA.md](public/texturas/LICENCIA.md), [public/modelos/LICENCIA.md](public/modelos/LICENCIA.md) y [public/sonidos/LICENCIA.md](public/sonidos/LICENCIA.md). El resto de texturas se pinta por código.
 
 ## Licencia
 
