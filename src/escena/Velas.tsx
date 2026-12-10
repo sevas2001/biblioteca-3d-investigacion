@@ -10,12 +10,12 @@ import {
   Matrix4,
   MeshBasicMaterial,
   MeshLambertMaterial,
-  type PointLight,
   SphereGeometry,
   Vector3,
 } from 'three';
 import { ALTA } from '../calidad';
 import { Instancias } from './Edificio';
+import { LUZ_FIJA } from './luzFija';
 import { iluminacion } from './planos';
 import { halo } from './texturas';
 
@@ -26,13 +26,12 @@ const ALTO_LLAMA = 0.06;
 const parpadeo = (t: number, k: number) => 0.86 + 0.09 * Math.sin(t * 9.1 + k * 1.7) + 0.05 * Math.sin(t * 23.3 + k * 4.1) + 0.04 * Math.sin(t * 3.7 + k * 0.9);
 
 /**
- * Velas: cuerpos de cera, llamas que tiemblan, un halo por llama y unas pocas
- * luces puntuales que oscilan. Cuatro draw calls para todas.
+ * Velas: cuerpos de cera, llamas que tiemblan y un halo por llama. Tres draw
+ * calls para todas. La luz que dan está ya calculada en `luzFija.ts`.
  */
 export function Velas() {
-  const { velas, luces } = useMemo(iluminacion, []);
+  const { velas } = useMemo(iluminacion, []);
   const llamas = useRef<InstancedMesh>(null);
-  const refLuces = useRef<(PointLight | null)[]>([]);
 
   const cera = useMemo(
     () => ({
@@ -75,10 +74,8 @@ export function Velas() {
       });
       m.instanceMatrix.needsUpdate = true;
     }
-    luces.forEach((l, i) => {
-      const luz = refLuces.current[i];
-      if (luz) luz.intensity = l.intensidad * parpadeo(t * 0.6, i * 7 + 3);
-    });
+    // La luz de las lámparas está ya calculada (luzFija.ts): aquí solo tiembla un poco toda a la vez.
+    LUZ_FIJA.fuerza.value = 0.43 + 0.5 * parpadeo(t * 0.6, 3);
   });
 
   return (
@@ -88,19 +85,6 @@ export function Velas() {
       <points geometry={halos} frustumCulled={false}>
         <pointsMaterial map={texturaHalo} size={0.5} sizeAttenuation transparent depthWrite={false} blending={AdditiveBlending} toneMapped={false} />
       </points>
-      {luces.map((l, i) => (
-        <pointLight
-          key={i}
-          ref={(o) => {
-            refLuces.current[i] = o;
-          }}
-          position={l.pos}
-          intensity={l.intensidad}
-          distance={l.distancia}
-          decay={1.6}
-          color="#ffc78a"
-        />
-      ))}
     </>
   );
 }

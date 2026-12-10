@@ -4,6 +4,7 @@ import { resolverTipo } from '../catalogo/tiposArchivo';
 import { ALTA } from '../calidad';
 import { useEstado } from '../estado';
 import { azarDe } from './distribucion';
+import { luzFijaEnShader } from './luzFija';
 import { lomos, VARIANTES_LOMO } from './texturas';
 
 const RESALTE = new Color('#ffe9a6');
@@ -24,6 +25,7 @@ export function materialTapas(): MeshLambertMaterial {
   const t = lomos();
   const m = new MeshLambertMaterial({ map: t.map, bumpMap: t.bump, bumpScale: 2.5, emissiveMap: t.dorado, emissive: '#ffffff', emissiveIntensity: 0.32 });
   m.onBeforeCompile = (shader) => {
+    luzFijaEnShader(shader);
     const ancho = (1 / VARIANTES_LOMO).toFixed(4);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', 'attribute float aLomo;\n#include <common>')

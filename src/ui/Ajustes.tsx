@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { CALIDAD, cambiarCalidad } from '../calidad';
+import { CALIDAD, cambiarCalidad, GRAFICA } from '../calidad';
 import { alternarSilencioEfectos, leerAjustes, pagina, ponerVolumenEfectos, suscribir } from '../sonido/sonido';
 
 /** Ajustes de sonido y de calidad gráfica, en la portada. */
@@ -26,7 +26,17 @@ export function Ajustes() {
           Baja
         </button>
       </div>
-      <p className="nota">Alta: sombras y resplandor. Si va a tirones, elige Baja (recarga la página). Pasos y sonido de los libros: tecla N los silencia.</p>
+      <p className="nota">Alta: sombras y resplandor. La resolución se ajusta sola para que vaya fluido. Pasos y sonido de los libros: tecla N los silencia.</p>
+      {GRAFICA.nombre && (
+        <p className="nota">
+          Gráfica en uso: <strong>{GRAFICA.nombre}</strong>
+        </p>
+      )}
+      {GRAFICA.integrada && (
+        <p className="aviso">
+          El navegador está usando la gráfica integrada, que es la lenta. Si tu ordenador tiene otra más potente (NVIDIA o AMD), dile a Windows que el navegador la use: Configuración → Sistema → Pantalla → Gráficos → añade tu navegador → Opciones → «Alto rendimiento». Después cierra el navegador del todo y vuelve a abrirlo.
+        </p>
+      )}
     </section>
   );
 }

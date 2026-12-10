@@ -22,9 +22,9 @@ Abre <http://localhost:5180>. En la portada, en **Tus carpetas**, pulsa **Añadi
 - **Abrir un libro**: apúntalo con la retícula (se ilumina y sale su nombre) y haz clic o pulsa `E`.
 - **Farol en la mano**: alumbra lo que tienes cerca; `F` lo guarda o lo saca.
 - **Sonido**: pasos según el suelo, abrir y cerrar un libro, pasar al libro de al lado (`←` `→` en la ficha) y crepitar de velas. `N` lo silencia; el volumen está en la portada, en Ajustes.
-- **Calidad gráfica**: Alta (sombras y resplandor) o Baja, en Ajustes de la portada o con `?calidad=alta|baja`.
+- **Calidad gráfica**: Alta (sombras y resplandor) o Baja, en Ajustes de la portada o con `?calidad=alta|baja`. Sin elección guardada, empieza en Baja si el navegador usa una gráfica integrada. La resolución se ajusta sola para ir fluido.
 - **Sala de cine**: tras el arco de la pared derecha de la planta baja. Apunta a la pantalla y pulsa `E` para elegir uno de los vídeos de tus carpetas. Paseando: `P` pausa, `,` y `.` saltan 10 s, `M` silencia. También se puede proyectar desde la ficha de un vídeo.
-- **Esc** suelta el ratón; **L** abre la lista (búsqueda y filtros, sin 3D); **F3** muestra las métricas (fps, draw calls, triángulos).
+- **Esc** suelta el ratón; **L** abre la lista (búsqueda y filtros, sin 3D); **F3** muestra las métricas (fps, milisegundos de gráfica, resolución, qué gráfica se usa, draw calls, triángulos).
 - Parámetros de la URL: `?metricas` (panel abierto al empezar), `?escalera=peldanos` o `?escalera=rampa` (colisión de la escalera; por defecto rampa).
 
 ### El catálogo
@@ -69,6 +69,19 @@ docs/DECISIONES.md  decisiones tomadas y lo que falta comprobar
 
 three.js 0.187 con WebGLRenderer, react-three-fiber 9, drei 10 y BVHEcctrl 0.0.18 para el personaje. La primera persona se monta a mano con `PointerLockControls`. Todos los libros son un único `InstancedMesh`. Vite 8 y TypeScript.
 
+
+## Rendimiento
+
+Si va lento, lo primero es mirar **qué gráfica usa el navegador** (sale en Ajustes de la portada y en el panel F3). En un portátil con dos gráficas, el navegador suele usar la integrada aunque haya una dedicada mucho más rápida; la portada avisa y dice cómo cambiarlo en Windows.
+
+Lo que hace la aplicación para ir fluida:
+
+- **Luz fija ya calculada** (`src/escena/luzFija.ts`): la luz de lámparas y candelabros se calcula una vez al arrancar y se guarda en una rejilla 3D; solo el farol y la pantalla del cine son luces en tiempo real.
+- **Efectos en un solo pase grande** (`src/escena/Efectos.tsx`): el resplandor se calcula en copias pequeñas de la imagen.
+- **Resolución que se ajusta sola**: si la gráfica no llega, se dibuja con menos píxeles (nunca menos de la mitad) y se vuelve a subir cuando sobra. `?res=fija` lo desactiva.
+- En una gráfica integrada se quitan el antialias y el suavizado de la sombra.
+
+Para medir: `node scripts/medir.mjs <carpetaPerfil>` abre Chrome sin ventana, entra en la biblioteca y devuelve los milisegundos de gráfica por fotograma (las opciones están al principio del archivo). Las medidas hechas están en [docs/DECISIONES.md](docs/DECISIONES.md).
 
 ## Piezas modeladas en Blender
 

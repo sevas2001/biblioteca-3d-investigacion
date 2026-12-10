@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { Adornos } from './escena/Adornos';
 import { Cine } from './escena/Cine';
 import { Edificio } from './escena/Edificio';
-import { Efectos, Polvo } from './escena/Efectos';
+import { Dibujo, Polvo } from './escena/Efectos';
 import { Jugador } from './escena/Jugador';
 import { Libros } from './escena/Libros';
 import { Metricas } from './escena/Metricas';
@@ -13,7 +13,7 @@ import { Rotulos } from './escena/Rotulos';
 import { Sonidos } from './escena/Sonidos';
 import { Taller } from './escena/Taller';
 import { Velas } from './escena/Velas';
-import { ALTA } from './calidad';
+import { ALTA, GRAFICA } from './calidad';
 import { useEstado } from './estado';
 import { despertar } from './sonido/sonido';
 import { Cartelera } from './ui/Cartelera';
@@ -107,8 +107,10 @@ export function App() {
         className="lienzo"
         camera={{ fov: 70, near: 0.05, far: 90 }}
         dpr={[1, 1.5]}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
-        shadows={ALTA}
+        // En alta el antialias lo pone el postprocesado; en una gráfica integrada se quita, que es caro.
+        gl={{ antialias: !ALTA && !GRAFICA.integrada, powerPreference: 'high-performance' }}
+        // Suavizar el borde de la sombra es lo caro: en una gráfica integrada se deja sin suavizar.
+        shadows={ALTA ? (GRAFICA.integrada ? 'basic' : true) : false}
         aria-label="Biblioteca en 3D"
       >
         <color attach="background" args={['#0b0705']} />
@@ -131,7 +133,7 @@ export function App() {
           <Mano />
           <Sonidos />
           <Polvo />
-          {ALTA && <Efectos />}
+          <Dibujo />
           <Metricas />
         </Suspense>
       </Canvas>

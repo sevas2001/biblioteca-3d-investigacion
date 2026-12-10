@@ -1,10 +1,17 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { characterStatus } from 'bvhecctrl';
 import { useRef } from 'react';
+import { CALIDAD, GRAFICA } from '../calidad';
 import { useEstado } from '../estado';
+import { DIBUJO } from './Efectos';
 
 export interface Medida {
   fps: number;
+  /** Milisegundos de gráfica por fotograma (0 si el navegador no lo mide). */
+  gpuMs: number;
+  /** Parte de la resolución de pantalla a la que se dibuja (1 = toda). */
+  escala: number;
+  grafica: string;
   msMedio: number;
   msPeor: number;
   draws: number;
@@ -24,6 +31,10 @@ export interface Medida {
  */
 export function Metricas() {
   const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  // Para medir desde la consola qué pesa: acceso directo al motor (solo con ?metricas).
+  if (new URLSearchParams(location.search).has('metricas')) Object.assign(window, { __three: { gl, scene, camera } });
   const acum = useRef({ t: 0, n: 0, peor: 0 });
   useFrame((_, delta) => {
     const a = acum.current;
@@ -35,6 +46,9 @@ export function Metricas() {
     const p = characterStatus.position;
     const medida: Medida = {
       fps: Math.round(a.n / a.t),
+      gpuMs: +DIBUJO.gpuMs.toFixed(1),
+      escala: DIBUJO.escala,
+      grafica: GRAFICA.nombre,
       msMedio: +((a.t / a.n) * 1000).toFixed(1),
       msPeor: +(a.peor * 1000).toFixed(1),
       // gl.info se reinicia al empezar cada render: aquí leemos el del fotograma anterior.
@@ -54,6 +68,9 @@ export function Metricas() {
         `fps       ${medida.fps}`,
         `ms medio  ${medida.msMedio}`,
         `ms peor   ${medida.msPeor}`,
+        `ms gpu    ${medida.gpuMs || '—'}`,
+        `resol.    ${Math.round(medida.escala * 100)} %`,
+        `calidad   ${CALIDAD}`,
         `draws     ${medida.draws}`,
         `triáng.   ${(medida.triangulos / 1000).toFixed(1)} k`,
         `geoms     ${medida.geometrias}`,
@@ -63,6 +80,7 @@ export function Metricas() {
         `pos       ${medida.posicion.join(', ')}`,
         `en suelo  ${medida.enSuelo ? 'sí' : 'no'}`,
         '',
+        medida.grafica,
         'F3 oculta',
       ].join('\n');
     }

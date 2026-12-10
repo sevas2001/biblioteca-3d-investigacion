@@ -221,3 +221,56 @@ Pediste (por voz) algo grande, alto, con candelabros y vidrieras.
 
 - Fps en la gráfica del usuario (las piezas suman unos 112 000 triángulos más que antes).
 - Blender solo se usó sin ventana (`--background`); la interfaz no se abrió.
+
+---
+
+# Séptima tanda: rendimiento
+
+El dueño veía 21 fps en un portátil con una RTX 3060. Antes de tocar nada se midió.
+
+## Qué se midió y cómo
+
+Con Chrome sin ventana (`scripts/medir.mjs`), a 2380 × 1232 píxeles, desde la entrada mirando a la sala, leyendo el cronómetro de la gráfica (`EXT_disjoint_timer_query_webgl2`). El equipo tiene dos gráficas: Intel UHD Graphics (integrada) y NVIDIA GeForce RTX 3060 Laptop GPU.
+
+- **Chrome usa la Intel integrada**, no la 3060, aunque la página pide `powerPreference: 'high-performance'`. Obligándole con `--force_high_performance_gpu` usa la 3060.
+- Antes de optimizar, en la Intel: calidad baja 41 ms por fotograma (21,5 fps, lo mismo que veía el dueño); calidad alta 88 ms (10,6 fps). En la 3060: alta 5,6 ms (144 fps, el tope de la pantalla).
+- Desglose en la Intel (calidad alta): postprocesado ~39 ms con la escena vacía (resplandor ~15, viñeta ~10, antialias ~10); las diez luces fijas ~27 ms; la sombra del farol ~10–12 ms, casi todo por suavizar el borde en cada píxel (dibujar el mapa de sombra son ~1,6 ms).
+- La cantidad de triángulos no era el problema: el coste era por píxel.
+
+## Hecho
+
+- **Luz fija ya calculada** en una rejilla 3D de 0,5 m (`luzFija.ts`): cada píxel hace una lectura en vez de sumar diez luces. Quedan dos luces en tiempo real (farol y pantalla del cine).
+- **Postprocesado rehecho** (`Efectos.tsx`): un solo pase a tamaño completo; el resplandor se calcula a 1/4, 1/8 y 1/16.
+- **Resolución que se ajusta sola** entre el 50 % y el 100 %, guiada por el cronómetro de la gráfica (objetivo 12,5 ms); sin cronómetro, por el tiempo entre fotogramas.
+- **Gráfica integrada**: sin antialias, sombra sin suavizar, y calidad baja por defecto si no hay elección guardada.
+- **Aviso en la portada** con la gráfica en uso y cómo decirle a Windows que el navegador use la potente. También sale en el panel F3, con los ms de gráfica y la resolución.
+- `scripts/medir.mjs`, el banco de pruebas usado.
+
+## Resultado (misma escena y tamaño)
+
+| | Antes | Después, resolución completa | Después, resolución automática |
+|---|---|---|---|
+| Intel, baja | 41 ms · 21,5 fps | 21,7 ms · 41 fps | 63 fps al 75 % |
+| Intel, alta | 88 ms · 10,6 fps | 25,4 ms · 35 fps | 70 fps al 60 % |
+| 3060, alta | 5,6 ms · 144 fps | 2,8 ms · 144 fps | — (ya va al 100 %) |
+| 3060, baja | no consta | 1,0 ms · 144 fps | — |
+
+## Decisiones
+
+- No se quitó nada de la escena: se cambió cómo se calcula.
+- La luz fija tiembla toda a la vez (antes cada lámpara por su cuenta) y es algo más suave cerca de las lámparas.
+- No se cambió la configuración de gráficos de Windows: es un ajuste del sistema y lo decide el dueño.
+- No se troceó el edificio para descartar lo que no se ve: medido, dibujar la geometría no era lo caro.
+
+## Comprobado
+
+- `npm run build` y `npm test` (34 tests; 7 nuevos de la luz fija y del reconocimiento de la gráfica).
+- En el navegador con la 3060: alta y baja se ven como antes, sin errores en la consola; subir la escalera y entrar al cine funcionan.
+- En Chrome sin ventana con la Intel: captura de calidad alta correcta a 61 fps; el aviso de la portada aparece.
+
+## Sin comprobar
+
+- El navegador real del dueño (se midió Chrome sin ventana en el mismo equipo).
+- Que el ajuste de gráficos de Windows haga que Chrome use la 3060: lo comprobado es la opción `--force_high_performance_gpu`.
+- La resolución automática en navegadores sin cronómetro de gráfica (Firefox, Safari).
+- Fps con la pantalla del cine proyectando.
