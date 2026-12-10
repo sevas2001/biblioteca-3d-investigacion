@@ -103,3 +103,5 @@ button.mas { margin-top: 1rem; }
 /* Ajustes y vecinos de la ficha */
 .ajuste { display: flex; align-items: center; gap: 0.6rem; margin: 0.4rem 0; flex-wrap: wrap; }
 .vecinos { display: inline-flex; gap: 0.4rem; margin-right: auto; }
+
+.acciones.colocar { margin-top: 0.7rem; }

@@ -5,11 +5,14 @@
  * - GET  /api/catalogo         → catalogo/catalogo.json, o { sinCatalogo: true } si no existe.
  * - GET  /api/archivo/:id      → contenido de un archivo del catálogo, buscado por id.
  * - GET  /api/carpetas         → carpetas configuradas.
+ * - GET  /api/colocacion       → libros cambiados de estante a mano.
  * Cambios (solo desde la propia página, ver `peticionPropia`):
  * - POST /api/carpetas         → { ruta } añade una carpeta y regenera el catálogo.
  * - POST /api/carpetas/quitar  → { ruta } la quita y regenera.
  * - POST /api/carpetas/elegir  → abre el selector de carpetas de Windows y añade la elegida.
  * - POST /api/catalogo/actualizar → vuelve a recorrer las carpetas.
+ * - POST /api/colocacion       → { id, hueco, balda } deja un libro en una balda;
+ *                                { id, quitar: true } lo devuelve a su sitio; { vaciar: true } los devuelve todos.
  *
  * Los archivos nunca se piden por ruta: solo por un id que esté en el
  * catálogo, y se comprueba que la ruta resultante siga dentro de la carpeta
@@ -65,8 +68,29 @@ function selectorDeCarpetas(): Promise<string | null> {
   });
 }
 
+/** Libros colocados a mano: id del elemento → estantería, balda y orden de llegada. */
+type Colocacion = Record<string, { hueco: string; balda: number; orden: number }>;
+const ID = /^[0-9a-f]{16}$/;
+const HUECO = /^[01]\|(fondo|izquierda|derecha|frente)\|-?\d{1,3}\.\d$/;
+const MAX_COLOCADOS = 20_000;
+
+/** Se queda solo con las entradas bien formadas (el archivo se puede haber tocado a mano). */
+function colocacionLimpia(dato: unknown): Colocacion {
+  const out: Colocacion = {};
+  if (typeof dato !== 'object' || dato === null) return out;
+  for (const [id, v] of Object.entries(dato as Record<string, unknown>)) {
+    const s = v as { hueco?: unknown; balda?: unknown; orden?: unknown } | null;
+    if (!ID.test(id) || !s || typeof s.hueco !== 'string' || !HUECO.test(s.hueco)) continue;
+    if (!Number.isInteger(s.balda) || (s.balda as number) < 0 || (s.balda as number) > 20 || typeof s.orden !== 'number' || !Number.isFinite(s.orden)) continue;
+    out[id] = { hueco: s.hueco, balda: s.balda as number, orden: s.orden };
+  }
+  return out;
+}
+
 export function pluginArchivos(raizProyecto: string, opciones: { regenerarAlArrancar?: boolean; selector?: () => Promise<string | null> } = {}): Plugin {
   const rutaCatalogo = path.join(raizProyecto, 'catalogo', 'catalogo.json');
+  // No se sube a git: guarda ids de archivos privados.
+  const rutaColocacion = path.join(raizProyecto, 'biblioteca.colocacion.json');
   const elegir = opciones.selector ?? selectorDeCarpetas;
   let cache: Indice | null = null;
   let ocupado: Promise<unknown> = Promise.resolve();
@@ -143,10 +167,37 @@ export function pluginArchivos(raizProyecto: string, opciones: { regenerarAlArra
     return regenerarDesdeConfig(raizProyecto);
   }
 
+  async function leerColocacion(): Promise<Colocacion> {
+    try {
+      return colocacionLimpia((JSON.parse(await fs.readFile(rutaColocacion, 'utf8')) as { libros?: unknown }).libros);
+    } catch {
+      return {};
+    }
+  }
+
+  async function cambiarColocacion(cuerpo: Record<string, unknown>): Promise<Colocacion> {
+    let libros = await leerColocacion();
+    if (cuerpo.vaciar === true) libros = {};
+    else {
+      if (typeof cuerpo.id !== 'string' || !ID.test(cuerpo.id)) throw new ErrorPeticion(400, 'Falta el libro.');
+      if (cuerpo.quitar === true) delete libros[cuerpo.id];
+      else {
+        const [nuevo] = Object.values(colocacionLimpia({ [cuerpo.id]: { hueco: cuerpo.hueco, balda: cuerpo.balda, orden: Date.now() } }));
+        if (!nuevo) throw new ErrorPeticion(400, 'Ese sitio no vale.');
+        if (!(cuerpo.id in libros) && Object.keys(libros).length >= MAX_COLOCADOS) throw new ErrorPeticion(400, 'Demasiados libros colocados a mano.');
+        libros[cuerpo.id] = nuevo;
+      }
+    }
+    await fs.writeFile(rutaColocacion, JSON.stringify({ libros }, null, 2) + '\n', 'utf8');
+    return libros;
+  }
+
   async function cambios(req: IncomingMessage, res: ServerResponse, ruta: string) {
     if (!peticionPropia(req)) throw new ErrorPeticion(403, 'Petición no permitida.');
     const cuerpo = await leerCuerpo(req);
     switch (ruta) {
+      case '/api/colocacion':
+        return enviarJson(res, 200, { libros: await enCola(() => cambiarColocacion(cuerpo)) });
       case '/api/carpetas':
         return enviarJson(res, 200, await enCola(() => anadirCarpeta(cuerpo.ruta)));
       case '/api/carpetas/quitar':
@@ -236,6 +287,7 @@ export function pluginArchivos(raizProyecto: string, opciones: { regenerarAlArra
         const config = await leerConfig(raizProyecto);
         return enviarJson(res, 200, { carpetas: config.carpetas, selector: process.platform === 'win32' });
       }
+      if (url.pathname === '/api/colocacion') return enviarJson(res, 200, { libros: await leerColocacion() });
       const m = /^\/api\/archivo\/([0-9a-f]{16})$/.exec(url.pathname);
       if (m) return servirArchivo(req, res, m[1], url.searchParams.has('descargar'));
       throw new ErrorPeticion(404, 'Ruta desconocida.');

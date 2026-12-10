@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { Catalogo, Elemento } from '../catalogo/esquema';
 import { validarCatalogo } from '../catalogo/esquema';
 import { accionesPara, resolverTipo } from '../catalogo/tiposArchivo';
-import { distribuir, medidasLibro } from './distribucion';
-import { ABSIDE, type Caja, cajasNichos, centroHornacina, colisionHornacinas, estructura, EXEDRA, alturaEscaleraEn, huecos, MEDIDAS, nichos, peldanos, rampa, rollos } from './planos';
+import { ANCHO_BALDA, baldaApuntada, claveHueco, type Colocacion, distribuir, medidasLibro } from './distribucion';
+import { aMundo, baseBalda, ABSIDE, type Caja, cajasNichos, centroHornacina, colisionHornacinas, estructura, EXEDRA, alturaEscaleraEn, huecos, MEDIDAS, nichos, peldanos, rampa, rollos } from './planos';
 
 const ejemplo = JSON.parse(readFileSync(new URL('../../public/catalogo-ejemplo.json', import.meta.url), 'utf8')) as Catalogo;
 
@@ -192,6 +192,80 @@ describe('distribución', () => {
     const [b] = medidasLibro({ id: 'x', tamano: 1e9 });
     expect(b).toBeGreaterThan(a);
     expect(b).toBeLessThanOrEqual(0.09);
+  });
+});
+
+describe('libros colocados a mano', () => {
+  const hs = huecos();
+  const c = catalogoFalso(600);
+  const destino = hs.findIndex((h) => h.planta === 1 && h.pared === 'derecha');
+  const sitio = (balda: number, orden: number) => ({ hueco: claveHueco(hs[destino]), balda, orden });
+  /** Posición de un libro en el sistema de su estantería: [x a lo largo de la balda, base]. */
+  const local = (d: ReturnType<typeof distribuir>, indice: number) => {
+    const l = d.libros.find((x) => x.indice === indice)!;
+    const h = hs[d.huecoDe.get(indice)!];
+    const [ox, , oz] = aMundo(h, 0, 0, 0);
+    const [ux, , uz] = aMundo(h, 1, 0, 0);
+    return { x: (l.posicion[0] - ox) * (ux - ox) + (l.posicion[2] - oz) * (uz - oz), base: l.posicion[1] - h.y - l.escala[1] / 2, grosor: l.escala[0] };
+  };
+
+  it('la clave de una estantería es única', () => {
+    expect(new Set(hs.map(claveHueco)).size).toBe(hs.length);
+  });
+  it('el libro va a la balda elegida, a la izquierda, y por orden de llegada', () => {
+    const manual: Colocacion = { [c.elementos[10].id]: sitio(2, 5), [c.elementos[400].id]: sitio(2, 1), [c.elementos[77].id]: sitio(0, 9) };
+    const d = distribuir(c, hs, manual);
+    expect(d.fuera).toEqual([]);
+    expect([...d.aMano].sort((a, b) => a - b)).toEqual([10, 77, 400]);
+    for (const i of [10, 77, 400]) expect(d.huecoDe.get(i)).toBe(destino);
+    const [a, b, abajo] = [local(d, 400), local(d, 10), local(d, 77)];
+    expect(a.base).toBeCloseTo(baseBalda(2));
+    expect(abajo.base).toBeCloseTo(baseBalda(0));
+    // El que llegó antes (orden 1) está pegado al lateral izquierdo; el otro, a continuación.
+    expect(a.x - a.grosor / 2).toBeCloseTo(-MEDIDAS.estanteria.ancho / 2 + MEDIDAS.estanteria.lateral + 0.01);
+    expect(b.x - b.grosor / 2).toBeGreaterThanOrEqual(a.x + a.grosor / 2);
+    expect(b.x - b.grosor / 2).toBeLessThan(a.x + a.grosor / 2 + 0.01);
+  });
+  it('el reparto automático rodea a los colocados a mano sin pisarlos', () => {
+    // La estantería de destino es una que el reparto también usa.
+    const libre = distribuir(c, hs);
+    const usado = libre.huecoDe.get(0)!;
+    const manual: Colocacion = {};
+    for (const i of [500, 501, 502, 503]) manual[c.elementos[i].id] = { hueco: claveHueco(hs[usado]), balda: MEDIDAS.estanteria.baldas - 1, orden: i };
+    const d = distribuir(c, hs, manual);
+    expect(d.libros.length).toBe(600);
+    const enBalda = d.libros.filter((l) => d.huecoDe.get(l.indice) === usado).map((l) => local(d, l.indice)).filter((p) => Math.abs(p.base - baseBalda(MEDIDAS.estanteria.baldas - 1)) < 1e-6).sort((p, q) => p.x - q.x);
+    expect(enBalda.length).toBeGreaterThan(4);
+    for (let i = 1; i < enBalda.length; i++) expect(enBalda[i].x - enBalda[i - 1].x).toBeGreaterThanOrEqual((enBalda[i].grosor + enBalda[i - 1].grosor) / 2 - 1e-9);
+    const ultimo = enBalda[enBalda.length - 1];
+    expect(ultimo.x + ultimo.grosor / 2).toBeLessThanOrEqual(-MEDIDAS.estanteria.ancho / 2 + MEDIDAS.estanteria.lateral + 0.01 + ANCHO_BALDA + 1e-9);
+  });
+  it('un sitio que ya no existe o una balda llena no cuentan: el libro vuelve al reparto', () => {
+    const d1 = distribuir(c, hs, { [c.elementos[3].id]: { hueco: '0|fondo|99.0', balda: 1, orden: 1 }, [c.elementos[4].id]: sitio(99, 1), [c.elementos[5].id]: sitio(1.5, 1) });
+    expect(d1.aMano.size).toBe(0);
+    expect(JSON.stringify(d1.libros)).toBe(JSON.stringify(distribuir(c, hs).libros));
+    const lleno: Colocacion = {};
+    c.elementos.slice(0, 200).forEach((e, i) => (lleno[e.id] = sitio(4, i)));
+    const d2 = distribuir(c, hs, lleno);
+    expect(d2.aMano.size).toBeGreaterThan(10);
+    expect(d2.aMano.size).toBeLessThan(200);
+    expect(d2.libros.length).toBe(600);
+  });
+  it('la retícula elige la balda que tiene delante y no las de su espalda', () => {
+    const h = hs[destino];
+    const e = MEDIDAS.estanteria;
+    // A un metro del frente, a la altura del centro de la balda 3, mirando al mueble.
+    const yBalda = h.y + (baseBalda(3) + baseBalda(4)) / 2;
+    const ojo = aMundo(h, 0.3, 0, e.fondo / 2 + 1);
+    const hacia = aMundo(h, 0.3, 0, e.fondo / 2);
+    const dir: [number, number, number] = [hacia[0] - ojo[0], 0, hacia[2] - ojo[2]];
+    const r = baldaApuntada([ojo[0], yBalda, ojo[2]], dir, hs, 3.5);
+    expect(r).toMatchObject({ hueco: destino, balda: 3 });
+    expect(r!.distancia).toBeCloseTo(1);
+    expect(baldaApuntada([ojo[0], yBalda, ojo[2]], [-dir[0], 0, -dir[2]], hs, 3.5)?.hueco).not.toBe(destino);
+    expect(baldaApuntada([ojo[0], yBalda, ojo[2]], dir, hs, 0.5)).toBeNull();
+    // Por encima del mueble no hay balda.
+    expect(baldaApuntada([ojo[0], h.y + e.alto + 0.3, ojo[2]], dir, hs, 3.5)).toBeNull();
   });
 });
 

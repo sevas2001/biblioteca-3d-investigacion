@@ -2,6 +2,7 @@ import { Canvas } from '@react-three/fiber';
 import { Suspense, useEffect, useState } from 'react';
 import { Adornos } from './escena/Adornos';
 import { Cine } from './escena/Cine';
+import { Colocar } from './escena/Colocar';
 import { Edificio } from './escena/Edificio';
 import { Hornacinas } from './escena/Hornacinas';
 import { Dibujo, Polvo } from './escena/Efectos';
@@ -20,6 +21,7 @@ import { despertar } from './sonido/sonido';
 import { Cartelera } from './ui/Cartelera';
 import { Ficha } from './ui/Ficha';
 import { Lista } from './ui/Lista';
+import { ubicacionLegible } from './ui/formato';
 import { Portada } from './ui/Portada';
 
 /** Penumbra cálida: muy poca luz general; el resto lo ponen las velas (escena/Velas.tsx). */
@@ -40,7 +42,22 @@ function Reticula() {
   const mirandoPantalla = useEstado((s) => s.mirandoPantalla);
   const catalogo = useEstado((s) => s.catalogo);
   const cine = useEstado((s) => s.cine);
+  const llevando = useEstado((s) => s.llevando);
+  const apuntado = useEstado((s) => s.apuntado);
+  const huecos = useEstado((s) => s.huecos);
+  const avisoColocar = useEstado((s) => s.avisoColocar);
   if (vista !== 'paseo') return null;
+  const enMano = llevando !== null ? catalogo?.elementos[llevando] : undefined;
+  if (enMano)
+    return (
+      <>
+        <div className={`reticula${apuntado ? ' activa' : ''}`} aria-hidden="true" />
+        <div className="etiqueta-libro" role="status">
+          {apuntado ? `Dejar aquí: ${ubicacionLegible(huecos, apuntado.hueco)}, balda ${apuntado.balda + 1}` : `Llevas «${enMano.nombre}»`}{' '}
+          <span>· {apuntado ? 'clic o E lo deja' : 'apunta a una balda'} · Q lo devuelve a su sitio</span>
+        </div>
+      </>
+    );
   const el = mirando !== null ? catalogo?.elementos[mirando] : undefined;
   const pelicula = cine.indice !== null ? catalogo?.elementos[cine.indice] : undefined;
   return (
@@ -49,6 +66,11 @@ function Reticula() {
       {el && (
         <div className="etiqueta-libro" role="status">
           {el.nombre} <span>· clic o E para abrir</span>
+        </div>
+      )}
+      {!el && !mirandoPantalla && avisoColocar && (
+        <div className="etiqueta-libro" role="alert">
+          {avisoColocar}
         </div>
       )}
       {!el && mirandoPantalla && (
@@ -133,6 +155,7 @@ export function App() {
           <Cine />
           <Jugador />
           <Mano />
+          <Colocar />
           <Sonidos />
           <Polvo />
           <Dibujo />

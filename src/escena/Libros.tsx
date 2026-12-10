@@ -54,6 +54,7 @@ export function Libros() {
   const catalogo = useEstado((s) => s.catalogo);
   const distribucion = useEstado((s) => s.distribucion);
   const mirando = useEstado((s) => s.mirando);
+  const llevando = useEstado((s) => s.llevando);
   const tapas = useRef<InstancedMesh>(null);
   const paginas = useRef<InstancedMesh>(null);
   const libros = distribucion?.libros ?? [];
@@ -84,12 +85,14 @@ export function Libros() {
       const el = catalogo.elementos[l.indice];
       e.set(0, l.rotY, 0);
       q.setFromEuler(e);
-      mtx.compose(p.set(...l.posicion), q, s.set(...l.escala));
+      // El libro que se lleva en la mano deja su hueco en el estante.
+      const oculto = l.indice === llevando;
+      mtx.compose(p.set(...l.posicion), q, oculto ? s.set(0, 0, 0) : s.set(...l.escala));
       m.setMatrixAt(i, mtx);
       m.setColorAt(i, colorLibro(el.extension, el.id, c));
       lomo.setX(i, Math.floor(azarDe(el.id + 'l') * VARIANTES_LOMO));
       // Bloque de páginas: más estrecho que las tapas y 3 mm más alto, para que asome por arriba.
-      mtx.compose(p.set(l.posicion[0], l.posicion[1] + 0.0015, l.posicion[2]), q, s.set(l.escala[0] * 0.7, l.escala[1] + 0.003, l.escala[2] * 0.96));
+      mtx.compose(p.set(l.posicion[0], l.posicion[1] + 0.0015, l.posicion[2]), q, oculto ? s.set(0, 0, 0) : s.set(l.escala[0] * 0.7, l.escala[1] + 0.003, l.escala[2] * 0.96));
       pg.setMatrixAt(i, mtx);
     });
     lomo.needsUpdate = true;
@@ -105,7 +108,7 @@ export function Libros() {
     anterior.current = null;
     useEstado.setState({ mallaLibros: m });
     return () => useEstado.setState({ mallaLibros: null });
-  }, [catalogo, libros, geometria]);
+  }, [catalogo, libros, geometria, llevando]);
 
   // Resalta el libro al que apunta la retícula.
   useLayoutEffect(() => {

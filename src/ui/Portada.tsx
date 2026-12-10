@@ -11,6 +11,7 @@ export function Portada() {
   const aviso = useEstado((s) => s.aviso);
   const error = useEstado((s) => s.errorPuntero);
   const modo = useEstado((s) => s.modoEscalera);
+  const aMano = useEstado((s) => Object.keys(s.colocacion).length);
   if (!catalogo || !distribucion) return null;
   const categorias = new Set(catalogo.elementos.map((e) => resolverTipo(e.extension).categoria));
 
@@ -26,6 +27,14 @@ export function Portada() {
         {distribucion.fuera.length > 0 && (
           <p className="aviso">
             {distribucion.fuera.length} archivos no caben en las estanterías y solo aparecen en la lista.
+          </p>
+        )}
+        {aMano > 0 && (
+          <p className="nota">
+            {aMano === 1 ? 'Has cambiado 1 libro de estante.' : `Has cambiado ${aMano} libros de estante.`}{' '}
+            <button className="enlace" onClick={() => useEstado.getState().devolver()}>
+              Devolverlos a su sitio
+            </button>
           </p>
         )}
         {error && (
@@ -55,6 +64,9 @@ export function Portada() {
           </li>
           <li>
             Apunta a un libro y haz clic o pulsa <kbd>E</kbd>: abre su ficha
+          </li>
+          <li>
+            En la ficha, «Cambiar de estante»: llevas el libro en la mano y lo dejas en la balda a la que apuntes · <kbd>Q</kbd> lo devuelve a su sitio
           </li>
           <li>
             <kbd>Esc</kbd>: soltar el ratón · <kbd>L</kbd>: lista · <kbd>F3</kbd>: métricas

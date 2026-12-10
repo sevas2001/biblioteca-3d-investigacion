@@ -7,3 +7,5 @@ catalogo/*.json
 .env.*
 .claude/
 biblioteca.config.json
+# Qué libros se han cambiado de estante a mano (ids de archivos privados).
+biblioteca.colocacion.json

@@ -7,6 +7,7 @@ import type { PointerLockControls as PointerLockControlsImpl } from 'three-stdli
 import { alternarPausa, alternarSilencio, saltar } from '../cine/video';
 import { useEstado } from '../estado';
 import { alternarSilencioEfectos } from '../sonido/sonido';
+import { baldaApuntada } from './distribucion';
 import { SALIDA } from './planos';
 
 const TECLAS = [
@@ -33,7 +34,8 @@ const ALCANCE_PANTALLA = 16;
  */
 const alBloquear = () => useEstado.setState({ vista: 'paseo', errorPuntero: undefined, seleccionado: null, cartelera: false });
 const alDesbloquear = () => {
-  if (useEstado.getState().vista === 'paseo') useEstado.setState({ vista: 'portada', mirando: null, mirandoPantalla: false });
+  // Soltar el ratón con un libro en la mano lo deja donde estaba.
+  if (useEstado.getState().vista === 'paseo') useEstado.setState({ vista: 'portada', mirando: null, mirandoPantalla: false, llevando: null, apuntado: null });
 };
 
 export function Jugador() {
@@ -89,6 +91,7 @@ export function Jugador() {
       },
       mirar: (yaw: number, pitch = 0) => camera.rotation.set(pitch, yaw, 0, 'YXZ'),
       activar: (si: boolean) => useEstado.setState({ vista: si ? 'paseo' : 'portada', cartelera: false }),
+      estado: () => useEstado.getState(),
     };
     Object.assign(window, { __jugador: api });
   }, [camera]);
@@ -129,6 +132,15 @@ function Interaccion() {
     const rc = raycaster.current;
     rc.setFromCamera(centro.current, camera);
     rc.far = ALCANCE;
+    // Con un libro en la mano no se abren fichas: la retícula elige la balda donde dejarlo.
+    if (s.llevando !== null) {
+      const b = baldaApuntada(rc.ray.origin.toArray(), rc.ray.direction.toArray(), s.huecos, ALCANCE);
+      // Un suelo o una pared por delante tapan la estantería (medio metro de margen: el propio mueble también es un oclusor).
+      const visto = b && !rc.intersectObjects(s.oclusores, false).some((o) => o.distance < b.distancia - 0.5);
+      const apuntado = b && visto ? { hueco: b.hueco, balda: b.balda } : null;
+      if (apuntado?.hueco !== s.apuntado?.hueco || apuntado?.balda !== s.apuntado?.balda || s.mirando !== null || s.mirandoPantalla) useEstado.setState({ apuntado, mirando: null, mirandoPantalla: false });
+      return;
+    }
     const golpes = rc.intersectObject(s.mallaLibros, false);
     let mirando: number | null = null;
     if (golpes.length && golpes[0].instanceId !== undefined) {
@@ -168,6 +180,7 @@ function Interaccion() {
     const abrir = () => {
       const s = useEstado.getState();
       if (s.vista !== 'paseo') return;
+      if (s.llevando !== null) return s.dejar();
       if (s.mirando !== null) {
         const indice = s.mirando;
         useEstado.setState({ vista: 'portada', mirando: null });
@@ -191,6 +204,7 @@ function Interaccion() {
       else if (e.code === 'KeyM') alternarSilencio();
       else if (e.code === 'KeyN') alternarSilencioEfectos();
       else if (e.code === 'KeyF') useEstado.setState((s) => ({ velaEnMano: !s.velaEnMano }));
+      else if (e.code === 'KeyQ') useEstado.setState({ llevando: null, apuntado: null });
     };
     window.addEventListener('mousedown', raton);
     window.addEventListener('keydown', tecla);

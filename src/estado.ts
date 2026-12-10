@@ -1,9 +1,10 @@
 import type { InstancedMesh, Object3D } from 'three';
 import { create } from 'zustand';
 import type { Catalogo } from './catalogo/esquema';
-import type { Distribucion } from './escena/distribucion';
+import type { Colocacion, Distribucion } from './escena/distribucion';
 import { cargarCatalogo } from './catalogo/cargar';
-import { distribuir } from './escena/distribucion';
+import { guardarSitio, leerColocacion, quitarSitio, vaciarColocacion } from './catalogo/colocacion';
+import { claveHueco, distribuir } from './escena/distribucion';
 import { huecos as calcularHuecos, type Hueco, type ModoEscalera } from './escena/planos';
 
 export type Vista = 'portada' | 'paseo' | 'lista';
@@ -41,6 +42,13 @@ interface Estado {
   cine: EstadoCine;
   pantalla: Object3D | null;
   metricasVisibles: boolean;
+  /** Libros cambiados de estante a mano (id del elemento → sitio). */
+  colocacion: Colocacion;
+  /** Libro que se lleva en la mano para dejarlo en otra balda. */
+  llevando: number | null;
+  /** Balda a la que apunta la retícula mientras se lleva un libro. */
+  apuntado: { hueco: number; balda: number } | null;
+  avisoColocar?: string;
   /** Lleva la vela en la mano al pasear (tecla F). */
   velaEnMano: boolean;
   errorPuntero?: string;
@@ -53,9 +61,27 @@ interface Estado {
   recargar: () => Promise<void>;
   abrirFicha: (indice: number, desde: Vista) => void;
   cerrarFicha: () => void;
+  /** Coge un libro para llevarlo a otra balda (y entra a pasear). */
+  llevar: (indice: number) => void;
+  /** Deja el libro que se lleva en la balda apuntada. */
+  dejar: () => void;
+  /** Devuelve un libro (o todos, sin índice) al sitio que le toca en el reparto. */
+  devolver: (indice?: number) => void;
 }
 
-export const useEstado = create<Estado>()((set) => ({
+const SIN_GUARDAR = 'No se pudo guardar el cambio de estante: durará hasta que recargues la página.';
+
+export const useEstado = create<Estado>()((set, get) => {
+  /** Aplica el cambio en pantalla al momento y después lo guarda en el servidor local. */
+  const colocar = (colocacion: Colocacion, guardar: () => Promise<Colocacion | null>) => {
+    const { catalogo, huecos } = get();
+    if (!catalogo) return;
+    set({ colocacion, distribucion: distribuir(catalogo, huecos, colocacion), avisoColocar: undefined, mirando: null, llevando: null, apuntado: null });
+    void guardar().then((r) => {
+      if (!r) set({ avisoColocar: SIN_GUARDAR });
+    });
+  };
+  return {
   catalogo: null,
   origen: 'ejemplo',
   distribucion: null,
@@ -70,15 +96,41 @@ export const useEstado = create<Estado>()((set) => ({
   cine: { indice: null, estado: 'vacio', duracion: 0, proporcion: 16 / 9, volumen: 0.8, silencio: false },
   pantalla: null,
   metricasVisibles: new URLSearchParams(location.search).has('metricas'),
+  colocacion: {},
+  llevando: null,
+  apuntado: null,
   velaEnMano: true,
   mallaLibros: null,
   oclusores: [],
   entrar: () => {},
   recargar: async () => {
-    const { catalogo, origen, aviso } = await cargarCatalogo();
+    const [{ catalogo, origen, aviso }, guardada] = await Promise.all([cargarCatalogo(), leerColocacion()]);
     const huecos = calcularHuecos();
-    set({ catalogo, origen, aviso, huecos, distribucion: distribuir(catalogo, huecos), seleccionado: null, mirando: null });
+    const colocacion = guardada ?? get().colocacion;
+    set({ catalogo, origen, aviso, huecos, colocacion, distribucion: distribuir(catalogo, huecos, colocacion), seleccionado: null, mirando: null, llevando: null, apuntado: null });
   },
   abrirFicha: (indice, desde) => set({ seleccionado: indice, fichaDesde: desde }),
   cerrarFicha: () => set((s) => ({ seleccionado: null, vista: s.fichaDesde === 'lista' ? 'lista' : 'portada' })),
-}));
+  llevar: (indice) => {
+    set({ llevando: indice, apuntado: null, seleccionado: null });
+    get().entrar();
+  },
+  dejar: () => {
+    const s = get();
+    const el = s.llevando !== null ? s.catalogo?.elementos[s.llevando] : undefined;
+    if (!el || !s.apuntado) return;
+    const hueco = claveHueco(s.huecos[s.apuntado.hueco]);
+    const { balda } = s.apuntado;
+    colocar({ ...s.colocacion, [el.id]: { hueco, balda, orden: Date.now() } }, () => guardarSitio(el.id, hueco, balda));
+  },
+  devolver: (indice) => {
+    const s = get();
+    if (indice === undefined) return colocar({}, vaciarColocacion);
+    const el = s.catalogo?.elementos[indice];
+    if (!el || !(el.id in s.colocacion)) return;
+    const resto = { ...s.colocacion };
+    delete resto[el.id];
+    colocar(resto, () => quitarSitio(el.id));
+  },
+  };
+});

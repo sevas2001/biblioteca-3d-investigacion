@@ -27,6 +27,7 @@ export function Ficha() {
   const huecos = useEstado((s) => s.huecos);
   const desde = useEstado((s) => s.fichaDesde);
   const cerrar = useEstado((s) => s.cerrarFicha);
+  const colocacion = useEstado((s) => s.colocacion);
   const [vista, setVista] = useState<Vista>({ tipo: 'nada' });
   const [aviso, setAviso] = useState('');
   const dialogo = useRef<HTMLDivElement>(null);
@@ -136,8 +137,17 @@ export function Ficha() {
               <dt>Creado</dt>
               <dd>{fechaLegible(el.creado)}</dd>
               <dt>En la biblioteca</dt>
-              <dd>{ubicacionLegible(huecos, distribucion?.huecoDe.get(indice))}</dd>
+              <dd>
+                {ubicacionLegible(huecos, distribucion?.huecoDe.get(indice))}
+                {distribucion?.aMano.has(indice) ? ' (lo pusiste tú ahí)' : ''}
+              </dd>
             </dl>
+            <div className="acciones colocar">
+              <button onClick={() => useEstado.getState().llevar(indice)} title="Lo llevas en la mano: apunta a la balda que quieras y haz clic para dejarlo">
+                Cambiar de estante
+              </button>
+              {el.id in colocacion && <button onClick={() => useEstado.getState().devolver(indice)}>Devolver a su sitio</button>}
+            </div>
           </section>
 
           <section aria-labelledby="t-doc">

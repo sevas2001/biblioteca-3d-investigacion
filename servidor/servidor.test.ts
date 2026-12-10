@@ -114,6 +114,40 @@ describe('servidor local', () => {
   });
 });
 
+describe('libros colocados a mano', () => {
+  const propia = () => ({ 'Content-Type': 'application/json', Origin: base });
+  const enviar = (cuerpo: unknown, cabeceras: Record<string, string> = propia()) => fetch(`${base}/api/colocacion`, { method: 'POST', headers: cabeceras, body: JSON.stringify(cuerpo) });
+  const id = 'a'.repeat(16);
+
+  it('empieza vacía, guarda un sitio, lo cambia, lo quita y vacía', async () => {
+    expect(await (await fetch(`${base}/api/colocacion`)).json()).toEqual({ libros: {} });
+    let r = (await (await enviar({ id, hueco: '1|derecha|-6.0', balda: 2 })).json()) as { libros: Record<string, { hueco: string; balda: number; orden: number }> };
+    expect(r.libros[id]).toMatchObject({ hueco: '1|derecha|-6.0', balda: 2 });
+    expect(r.libros[id].orden).toBeGreaterThan(0);
+    r = (await (await enviar({ id, hueco: '0|fondo|3.0', balda: 0 })).json()) as typeof r;
+    expect(Object.keys(r.libros)).toEqual([id]);
+    expect(r.libros[id].hueco).toBe('0|fondo|3.0');
+    // Queda en disco: lo ve una lectura nueva.
+    expect(((await (await fetch(`${base}/api/colocacion`)).json()) as typeof r).libros[id].balda).toBe(0);
+    await enviar({ id: 'b'.repeat(16), hueco: '0|frente|-4.0', balda: 4 });
+    r = (await (await enviar({ id, quitar: true })).json()) as typeof r;
+    expect(Object.keys(r.libros)).toEqual(['b'.repeat(16)]);
+    expect(await (await enviar({ vaciar: true })).json()).toEqual({ libros: {} });
+  });
+  it('rechaza sitios mal formados y peticiones de otra web', async () => {
+    for (const malo of [{ id: 'corto', hueco: '0|fondo|3.0', balda: 0 }, { id, hueco: '../../x', balda: 0 }, { id, hueco: '0|fondo|3.0', balda: -1 }, { id, hueco: '0|fondo|3.0', balda: 1.5 }, { id, hueco: '2|techo|3.0', balda: 0 }, {}]) {
+      expect((await enviar(malo)).status, JSON.stringify(malo)).toBe(400);
+    }
+    expect((await enviar({ id, hueco: '0|fondo|3.0', balda: 0 }, { 'Content-Type': 'application/json', Origin: 'http://otra.web' })).status).toBe(403);
+    expect(await (await fetch(`${base}/api/colocacion`)).json()).toEqual({ libros: {} });
+  });
+  it('ignora lo que no entiende de un archivo tocado a mano', async () => {
+    writeFileSync(path.join(proyecto, 'biblioteca.colocacion.json'), JSON.stringify({ libros: { [id]: { hueco: '0|fondo|3.0', balda: 1, orden: 5 }, mal: { hueco: 'x' }, ['c'.repeat(16)]: { hueco: '0|fondo|3.0', balda: 'dos', orden: 1 } } }));
+    expect(await (await fetch(`${base}/api/colocacion`)).json()).toEqual({ libros: { [id]: { hueco: '0|fondo|3.0', balda: 1, orden: 5 } } });
+    await enviar({ vaciar: true });
+  });
+});
+
 describe('carpetas configurables', () => {
   const post = (ruta: string, cuerpo: unknown = {}) =>
     fetch(`${base}${ruta}`, { method: 'POST', body: JSON.stringify(cuerpo), headers: { 'Content-Type': 'application/json', Origin: base } });

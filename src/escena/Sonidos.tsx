@@ -62,6 +62,11 @@ export function Sonidos() {
           else pagina();
         }
         if (s.cartelera !== antes.cartelera) toque();
+        // Coger un libro para cambiarlo de sitio y dejarlo en su balda nueva.
+        if (s.llevando !== antes.llevando) {
+          if (s.llevando !== null) libroAbrir();
+          else if (s.colocacion !== antes.colocacion) libroCerrar();
+        }
       }),
     [],
   );
