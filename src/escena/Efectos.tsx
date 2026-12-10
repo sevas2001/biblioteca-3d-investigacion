@@ -75,7 +75,7 @@ export function Efectos() {
   return null;
 }
 
-const N_POLVO = 260;
+const N_POLVO = 420;
 
 /** Motas de polvo que flotan despacio en la sala principal. */
 export function Polvo() {
@@ -84,7 +84,7 @@ export function Polvo() {
     const p = new Float32Array(N_POLVO * 3);
     for (let i = 0; i < N_POLVO; i++) {
       p[i * 3] = (Math.random() - 0.5) * 22;
-      p[i * 3 + 1] = 0.3 + Math.random() * 7;
+      p[i * 3 + 1] = 0.3 + Math.random() * 17;
       p[i * 3 + 2] = -9 + Math.random() * 19;
     }
     const g = new BufferGeometry();

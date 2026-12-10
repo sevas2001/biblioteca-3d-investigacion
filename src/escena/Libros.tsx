@@ -20,7 +20,7 @@ export function colorLibro(extension: string, id: string, destino = new Color())
  * en relieve y filetes dorados. Cada instancia elige uno de los lomos del
  * atlas con el atributo `aLomo` (un pequeño parche del shader estándar).
  */
-function materialTapas(): MeshLambertMaterial {
+export function materialTapas(): MeshLambertMaterial {
   const t = lomos();
   const m = new MeshLambertMaterial({ map: t.map, bumpMap: t.bump, bumpScale: 2.5, emissiveMap: t.dorado, emissive: '#ffffff', emissiveIntensity: 0.32 });
   m.onBeforeCompile = (shader) => {

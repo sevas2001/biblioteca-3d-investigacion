@@ -29,6 +29,8 @@ export const MEDIDAS = {
   anchoX: 24,
   fondoZ: 20,
   altoTecho: 8,
+  /** Nave monumental: la galería alta arranca donde antes estaba el techo; encima, muros con vidrieras y bóveda. */
+  nave: { galeria: 8, arranque: 19, flecha: 4 },
   pared: 0.3,
   alturaEntreplanta: 4,
   grosorForjado: 0.3,
@@ -53,7 +55,15 @@ export const SALIDA: [number, number, number] = [0, 1.2, 8];
 
 const X = MEDIDAS.anchoX / 2;
 const Z = MEDIDAS.fondoZ / 2;
-const H = MEDIDAS.altoTecho;
+const NAVE = MEDIDAS.nave;
+/** Alto de los muros de la nave: llegan hasta la clave de la bóveda (lo que sobra queda oculto tras ella). */
+const HM = NAVE.arranque + NAVE.flecha + 0.3;
+
+/** Altura de la bóveda (de perfil parabólico) sobre el punto x de la nave. */
+export function alturaBoveda(x: number): number {
+  const u = Math.max(-1, Math.min(1, x / MEDIDAS.anchoX * 2));
+  return NAVE.arranque + NAVE.flecha * (1 - u * u);
+}
 const P = MEDIDAS.pared;
 const E = MEDIDAS.alturaEntreplanta;
 const ZE = MEDIDAS.bordeEntreplantaZ;
@@ -74,14 +84,13 @@ export function estructura(): Caja[] {
   return [
     caja([-X - P, -0.2, -Z - P], [X + P, 0, Z + P], 'suelo'),
     caja([-X, E - MEDIDAS.grosorForjado, -Z], [X, E, ZE], 'tarima'),
-    caja([-X - P, H, -Z - P], [X + P, H + 0.2, Z + P], 'techo'),
-    caja([-X - P, 0, -Z - P], [X + P, H, -Z], 'pared'),
-    caja([-X - P, 0, Z], [X + P, H, Z + P], 'pared'),
-    caja([-X - P, 0, -Z], [-X, H, Z], 'pared'),
+    caja([-X - P, 0, -Z - P], [X + P, HM, -Z], 'pared'),
+    caja([-X - P, 0, Z], [X + P, HM, Z + P], 'pared'),
+    caja([-X - P, 0, -Z], [-X, HM, Z], 'pared'),
     // Pared derecha, con el arco de entrada a la sala de cine.
-    caja([X, 0, -Z], [X + P, H, CINE.puerta.z0], 'pared'),
-    caja([X, 0, CINE.puerta.z1], [X + P, H, Z], 'pared'),
-    caja([X, CINE.puerta.alto, CINE.puerta.z0], [X + P, H, CINE.puerta.z1], 'pared'),
+    caja([X, 0, -Z], [X + P, HM, CINE.puerta.z0], 'pared'),
+    caja([X, 0, CINE.puerta.z1], [X + P, HM, Z], 'pared'),
+    caja([X, CINE.puerta.alto, CINE.puerta.z0], [X + P, HM, CINE.puerta.z1], 'pared'),
     // Sala de cine.
     caja([X + P, -0.2, CINE.z0 - P], [CINE.x1 + P, 0, CINE.z1 + P], 'suelo'),
     caja([X + P, CINE.alto, CINE.z0 - P], [CINE.x1 + P, CINE.alto + 0.2, CINE.z1 + P], 'techo'),
@@ -303,7 +312,8 @@ export interface Columna {
 export function columnas(): Columna[] {
   const out: Columna[] = [];
   for (const x of [-10.4, -6.5, -2.6, 2.6, 6.5, 10.4]) out.push({ x, z: ZE - 0.45, alto: E - MEDIDAS.grosorForjado, radio: 0.24 });
-  for (const x of [-5.5, 5.5]) for (const z of [1.2, 7]) out.push({ x, z, alto: H, radio: 0.4 });
+  // Orden gigante: cuatro columnas que suben hasta la bóveda, bajo los arcos fajones.
+  for (const x of [-5.5, 5.5]) for (const z of [2, 6]) out.push({ x, z, alto: alturaBoveda(x) - 0.25, radio: 0.9 });
   return out;
 }
 
@@ -356,30 +366,35 @@ export function iluminacion(): { bronce: Caja[]; velas: Vela[]; luces: PuntoDeLu
   const colision: Caja[] = [];
   const b = (min: [number, number, number], max: [number, number, number]) => caja(min, max, 'barandilla');
 
-  // Lámparas colgantes.
-  const colgantes: { x: number; y: number; z: number; r: number; n: number; techo: number }[] = [
-    { x: 0, y: 5.3, z: 6.8, r: 0.9, n: 10, techo: H },
-    { x: -8, y: 5.3, z: 2.6, r: 0.7, n: 8, techo: H },
-    { x: 8, y: 5.3, z: 2.6, r: 0.7, n: 8, techo: H },
+  // Grandes lámparas de aro, colgadas de la bóveda con cadenas largas.
+  const colgantes: { x: number; y: number; z: number; r: number; n: number; r2?: number; n2?: number; luz: boolean }[] = [
+    { x: 0, y: 10.5, z: 4.2, r: 2, n: 18, r2: 1.15, n2: 10, luz: true },
+    { x: -8.8, y: 9.4, z: 4, r: 1.2, n: 12, luz: true },
+    { x: 8.8, y: 9.4, z: 4, r: 1.2, n: 12, luz: true },
+    { x: 0, y: 11.5, z: -6, r: 1.5, n: 14, r2: 0.85, n2: 8, luz: false },
   ];
   for (const l of colgantes) {
-    bronce.push(b([l.x - 0.015, l.y + 0.5, l.z - 0.015], [l.x + 0.015, l.techo, l.z + 0.015]));
-    const seg = 16;
-    const largo = 2 * l.r * Math.sin(Math.PI / seg) + 0.02;
-    for (let i = 0; i < seg; i++) {
-      const a = (i / seg) * Math.PI * 2;
-      bronce.push({ centro: [l.x + Math.cos(a) * l.r, l.y, l.z + Math.sin(a) * l.r], tamano: [0.05, 0.06, largo], rotY: -a, material: 'barandilla' });
-    }
-    // Cuatro tirantes desde el aro hasta la cadena.
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      const inclinacion = Math.atan2(l.r, 0.5);
-      const largoT = Math.hypot(l.r, 0.5);
-      bronce.push({ centro: [l.x + (Math.cos(a) * l.r) / 2, l.y + 0.25, l.z + (Math.sin(a) * l.r) / 2], tamano: [0.012, largoT, 0.012], rotY: Math.atan2(-Math.cos(a), -Math.sin(a)), rotX: inclinacion, material: 'barandilla' });
-    }
-    for (let i = 0; i < l.n; i++) {
-      const a = ((i + 0.5) / l.n) * Math.PI * 2;
-      velas.push({ pos: [l.x + Math.cos(a) * l.r, l.y + 0.03, l.z + Math.sin(a) * l.r], alto: 0.16 });
+    const aros = [{ r: l.r, y: l.y, n: l.n }, ...(l.r2 && l.n2 ? [{ r: l.r2, y: l.y + 0.7, n: l.n2 }] : [])];
+    const altoTirante = l.r * 0.9 + (l.r2 ? 0.7 : 0);
+    bronce.push(b([l.x - 0.02, l.y + altoTirante, l.z - 0.02], [l.x + 0.02, alturaBoveda(l.x), l.z + 0.02]));
+    bronce.push(b([l.x - 0.09, l.y + altoTirante - 0.06, l.z - 0.09], [l.x + 0.09, l.y + altoTirante + 0.1, l.z + 0.09]));
+    for (const aro of aros) {
+      const seg = 24;
+      const largo = 2 * aro.r * Math.sin(Math.PI / seg) + 0.02;
+      for (let i = 0; i < seg; i++) {
+        const a = (i / seg) * Math.PI * 2;
+        bronce.push({ centro: [l.x + Math.cos(a) * aro.r, aro.y, l.z + Math.sin(a) * aro.r], tamano: [0.06, 0.09, largo], rotY: -a, material: 'barandilla' });
+      }
+      // Tirantes desde el aro hasta la cadena.
+      const sube = l.y + altoTirante - aro.y;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+        bronce.push({ centro: [l.x + (Math.cos(a) * aro.r) / 2, aro.y + sube / 2, l.z + (Math.sin(a) * aro.r) / 2], tamano: [0.014, Math.hypot(aro.r, sube), 0.014], rotY: Math.atan2(-Math.cos(a), -Math.sin(a)), rotX: Math.atan2(aro.r, sube), material: 'barandilla' });
+      }
+      for (let i = 0; i < aro.n; i++) {
+        const a = ((i + 0.5) / aro.n) * Math.PI * 2;
+        velas.push({ pos: [l.x + Math.cos(a) * aro.r, aro.y + 0.045, l.z + Math.sin(a) * aro.r], alto: 0.2 });
+      }
     }
   }
 
@@ -406,7 +421,7 @@ export function iluminacion(): { bronce: Caja[]; velas: Vela[]; luces: PuntoDeLu
 
   // Pocas luces de verdad (son lo caro de dibujar); las llamas son solo decoración.
   const luces: PuntoDeLuz[] = [
-    ...colgantes.map((l): PuntoDeLuz => ({ pos: [l.x, l.y - 0.25, l.z], intensidad: l.n * 3.2, distancia: 17 })),
+    ...colgantes.filter((l) => l.luz).map((l): PuntoDeLuz => ({ pos: [l.x, l.y - 0.4, l.z], intensidad: (l.n + (l.n2 ?? 0)) * 7, distancia: 30 })),
     { pos: [-6.5, 2.7, -5.6], intensidad: 18, distancia: 11 },
     { pos: [6.5, 2.7, -5.6], intensidad: 18, distancia: 11 },
     { pos: [0, 2.7, -6.8], intensidad: 12, distancia: 10 },

@@ -152,3 +152,39 @@ Pediste (por voz) el sonido, el farol detallado y las mejoras gráficas, y diste
 - **Comprobado:** se cargan sin errores, se ven en capturas, no se pueden atravesar; `npm run build` y `npm test` (27) correctos. En calidad alta la escena pasa a unos 410.000 triángulos.
 - **Sin comprobar:** fps en tu gráfica con los modelos (en el panel de pruebas no bajaron).
 - **Nota:** la estatua descargada es de estilo gótico, no griego ni egipcio; era la única figura completa disponible con licencia CC0 en esa fuente.
+
+---
+
+# Quinta tanda (2026-12-10): nave monumental
+
+Pediste (por voz) algo grande, alto, con candelabros y vidrieras.
+
+## Hecho
+
+- **Altura:** la sala pasa de 8 m a 23 m en la clave. Los muros suben hasta una **bóveda de cañón** artesonada con seis arcos de piedra.
+- **Cuatro columnas gigantes** (22 m) que llegan hasta la bóveda, en lugar de las de 8 m.
+- **Galería alta** a 8 m, volada sobre ménsulas, con balaustrada de mármol en los cuatro muros, y **20 estanterías altas** de 4,6 m con unos miles de libros de adorno.
+- **Vidrieras:** diez en lo alto de los laterales, tres grandes lancetas en la cabecera (sobre la entreplanta, lo primero que se ve al entrar) y un **rosetón** sobre la entrada. Marcos y parteluces de piedra.
+- **Luz de luna** que entra por las vidrieras de la izquierda: haces en el aire y manchas de color en el suelo.
+- **Cuatro grandes lámparas de aro** colgadas de la bóveda con cadenas largas; dos de ellas de doble aro.
+- Pilastras y cornisas que marcan los tramos.
+
+## Decisiones
+
+1. **Hecho por código, no en Blender:** Blender no está instalado en este ordenador y no instalo nada sin preguntarte.
+2. **La parte alta no se puede pisar:** es para mirar. Sus libros son de adorno, no archivos tuyos; tus archivos siguen en las estanterías de abajo y de la entreplanta.
+3. **Los haces de luna son planos translúcidos**, no luz real: no cuestan casi nada y dan el efecto.
+4. **La planta no cambia** (24 × 20 m), así que el reparto de tus libros y la capacidad son los mismos.
+5. Estilo: mezcla de sala hipóstila (columnas de capitel de palma) y nave con vidrieras. La biblioteca real de Alejandría no tenía vidrieras; se añadieron porque las pediste.
+
+## Comprobado
+
+- `npm run build` y `npm test` (27) correctos.
+- Capturas de la nave desde la entrada, desde la entreplanta y de los laterales, en calidad alta y baja.
+- Siguen funcionando la subida por la escalera y la retícula sobre un libro.
+- Medidas con 745 libros: alta, unas 250 draw calls y 570.000 triángulos; baja, unas 165 y 255.000.
+
+## Sin comprobar
+
+- Fps en tu gráfica: la escena pesa bastante más que antes.
+- Choque contra las columnas gigantes (usan la misma colisión que las anteriores, pero no hice una prueba específica).

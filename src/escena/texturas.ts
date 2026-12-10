@@ -542,3 +542,206 @@ export function terracota(): CanvasTexture {
   t.anisotropy = 8;
   return t;
 }
+
+// ---------------------------------------------------------------------------
+// Vidrieras: vidrios de colores separados por plomo. y = 0 es lo alto.
+
+const PLOMO = '#0b0907';
+
+/** Rellena una pieza de vidrio con un degradado leve, para que no sea un color plano. */
+function vidrio(ctx: CanvasRenderingContext2D, r: () => number, tono: number, sat: number, luz: number) {
+  ctx.fillStyle = hsl(tono + (r() - 0.5) * 8, sat, luz * (0.78 + r() * 0.44));
+  ctx.fill();
+  ctx.strokeStyle = PLOMO;
+  ctx.stroke();
+}
+
+/** Cenefa de teselas alternas alrededor del paño. */
+function cenefa(ctx: CanvasRenderingContext2D, r: () => number, W: number, H: number, g: number, tonos: [number, number]) {
+  const pieza = (x: number, y: number, w: number, h: number, i: number) => {
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    vidrio(ctx, r, tonos[i % 2], 85, i % 2 ? 42 : 36);
+  };
+  const nV = Math.round(H / (g * 1.6));
+  const nH = Math.round(W / (g * 1.6));
+  for (let i = 0; i < nV; i++) {
+    pieza(0, (i * H) / nV, g, H / nV, i);
+    pieza(W - g, (i * H) / nV, g, H / nV, i + 1);
+  }
+  for (let i = 0; i < nH; i++) {
+    pieza((i * W) / nH, 0, W / nH, g, i + 1);
+    pieza((i * W) / nH, H - g, W / nH, g, i);
+  }
+}
+
+/** Abanico de pétalos (loto o papiro abierto) con el vértice en (cx, cy), abierto hacia arriba. */
+function abanico(ctx: CanvasRenderingContext2D, r: () => number, cx: number, cy: number, radio: number, n: number, tonos: [number, number]) {
+  for (let i = 0; i < n; i++) {
+    const a0 = Math.PI + (i * Math.PI) / n;
+    const a1 = Math.PI + ((i + 1) * Math.PI) / n;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, radio, a0, a1);
+    ctx.closePath();
+    vidrio(ctx, r, tonos[i % 2], 80, i % 2 ? 50 : 40);
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, radio * 0.28, Math.PI, Math.PI * 2);
+  ctx.closePath();
+  vidrio(ctx, r, 44, 95, 58);
+}
+
+/** Disco con rayos: el sol. */
+function sol(ctx: CanvasRenderingContext2D, r: () => number, cx: number, cy: number, radio: number, largo: number, n: number) {
+  for (let i = 0; i < n; i++) {
+    const a0 = (i / n) * Math.PI * 2;
+    const a1 = ((i + 1) / n) * Math.PI * 2;
+    const am = (a0 + a1) / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a0) * radio, cy + Math.sin(a0) * radio);
+    ctx.lineTo(cx + Math.cos(am) * (radio + largo * (i % 2 ? 0.62 : 1)), cy + Math.sin(am) * (radio + largo * (i % 2 ? 0.62 : 1)));
+    ctx.lineTo(cx + Math.cos(a1) * radio, cy + Math.sin(a1) * radio);
+    ctx.closePath();
+    vidrio(ctx, r, i % 2 ? 24 : 42, 95, i % 2 ? 50 : 60);
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, radio, 0, Math.PI * 2);
+  vidrio(ctx, r, 46, 100, 68);
+  ctx.beginPath();
+  ctx.arc(cx, cy, radio * 0.5, 0, Math.PI * 2);
+  vidrio(ctx, r, 38, 100, 76);
+}
+
+/** Paño de rombos emplomados que cubre el rectángulo dado. */
+function rombos(ctx: CanvasRenderingContext2D, r: () => number, x0: number, y0: number, x1: number, y1: number, paso: number, tonos: number[], sat: number, luz: number) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x0, y0, x1 - x0, y1 - y0);
+  ctx.clip();
+  for (let j = -1; (j * paso) / 2 < y1 - y0 + paso; j++) {
+    for (let i = -1; i * paso < x1 - x0 + paso; i++) {
+      const cx = x0 + i * paso + (j % 2 ? paso / 2 : 0);
+      const cy = y0 + (j * paso * 1.5) / 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - paso * 0.75);
+      ctx.lineTo(cx + paso / 2, cy);
+      ctx.lineTo(cx, cy + paso * 0.75);
+      ctx.lineTo(cx - paso / 2, cy);
+      ctx.closePath();
+      vidrio(ctx, r, tonos[Math.floor(r() * tonos.length)], sat, luz);
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Vidriera alta. diseño 0: rombos ámbar con medallones; 1: azules y verdes
+ * con lotos; 2 (la grande de la cabecera): sol sobre azul profundo.
+ */
+export function vidriera(diseno: 0 | 1 | 2): CanvasTexture {
+  const W = 256;
+  const H = diseno === 2 ? 768 : 512;
+  const [c, ctx] = lienzo(W, H);
+  const r = azar(900 + diseno * 37);
+  ctx.fillStyle = PLOMO;
+  ctx.fillRect(0, 0, W, H);
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  const g = 20;
+  if (diseno === 0) {
+    rombos(ctx, r, g, g, W - g, H - g, 34, [40, 44, 36, 48, 30], 80, 50);
+    for (const y of [H * 0.3, H * 0.55, H * 0.8]) {
+      ctx.beginPath();
+      ctx.arc(W / 2, y, 46, 0, Math.PI * 2);
+      vidrio(ctx, r, 215, 85, 34);
+      sol(ctx, r, W / 2, y, 14, 26, 12);
+    }
+    cenefa(ctx, r, W, H, g, [2, 215]);
+  } else if (diseno === 1) {
+    rombos(ctx, r, g, g, W - g, H - g, 40, [205, 215, 190, 160, 225], 75, 36);
+    for (const y of [H * 0.36, H * 0.62, H * 0.9]) abanico(ctx, r, W / 2, y, 70, 9, [150, 42]);
+    cenefa(ctx, r, W, H, g, [42, 350]);
+  } else {
+    rombos(ctx, r, g, g, W - g, H - g, 36, [222, 228, 215, 235, 205], 85, 30);
+    // Sol en lo alto, con rayos largos.
+    sol(ctx, r, W / 2, H * 0.24, 44, 86, 24);
+    // Tres lotos escalonados, como un jardín a la orilla del Nilo.
+    abanico(ctx, r, W / 2, H * 0.6, 84, 11, [165, 46]);
+    abanico(ctx, r, W * 0.3, H * 0.78, 56, 7, [150, 350]);
+    abanico(ctx, r, W * 0.7, H * 0.78, 56, 7, [150, 350]);
+    // Franja de agua.
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.rect(g + (i * (W - 2 * g)) / 6, H * 0.86, (W - 2 * g) / 6, H * 0.14 - g);
+      vidrio(ctx, r, i % 2 ? 195 : 210, 85, i % 2 ? 46 : 36);
+    }
+    cenefa(ctx, r, W, H, g, [2, 44]);
+  }
+  // Irregularidad del vidrio soplado.
+  grano(ctx, r, W, H, 2400, 0.1, 3);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/** Rosetón: medallón central, dos coronas de pétalos y un anillo de discos. */
+export function roseton(): CanvasTexture {
+  const N = 512;
+  const [c, ctx] = lienzo(N, N);
+  const r = azar(977);
+  ctx.fillStyle = PLOMO;
+  ctx.fillRect(0, 0, N, N);
+  ctx.lineWidth = 4;
+  const m = N / 2;
+  const corona = (r0: number, r1: number, n: number, tonos: [number, number], luz: [number, number], giro = 0) => {
+    for (let i = 0; i < n; i++) {
+      const a0 = giro + (i / n) * Math.PI * 2;
+      const a1 = giro + ((i + 1) / n) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(m, m, r0, a0, a1);
+      ctx.arc(m, m, r1, a1, a0, true);
+      ctx.closePath();
+      vidrio(ctx, r, tonos[i % 2], 88, luz[i % 2]);
+    }
+  };
+  corona(212, 252, 32, [2, 222], [38, 32]);
+  corona(130, 210, 16, [218, 205], [34, 44]);
+  for (let i = 0; i < 16; i++) {
+    const a = ((i + 0.5) / 16) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(m + Math.cos(a) * 172, m + Math.sin(a) * 172, 22, 0, Math.PI * 2);
+    vidrio(ctx, r, i % 2 ? 44 : 2, 92, i % 2 ? 58 : 44);
+  }
+  corona(62, 128, 12, [150, 40], [40, 54], Math.PI / 12);
+  sol(ctx, r, m, m, 30, 30, 16);
+  grano(ctx, r, N, N, 3000, 0.1, 3);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/** Haz de luz: blanco que se apaga a lo largo (v) y hacia los bordes (u). */
+export function hazDeLuz(): CanvasTexture {
+  const W = 64;
+  const H = 256;
+  const [c, ctx] = lienzo(W, H);
+  const img = ctx.createImageData(W, H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const u = x / (W - 1);
+      const v = y / (H - 1);
+      const borde = Math.sin(u * Math.PI) ** 1.5;
+      const a = borde * (1 - v) ** 1.3 * Math.min(1, v * 14);
+      const i = (y * W + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+      img.data[i + 3] = Math.round(a * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new CanvasTexture(c);
+  t.flipY = false;
+  return t;
+}

@@ -8,6 +8,7 @@ import { Jugador } from './escena/Jugador';
 import { Libros } from './escena/Libros';
 import { Metricas } from './escena/Metricas';
 import { Mano } from './escena/Mano';
+import { Nave } from './escena/Nave';
 import { Rotulos } from './escena/Rotulos';
 import { Sonidos } from './escena/Sonidos';
 import { Velas } from './escena/Velas';
@@ -103,20 +104,21 @@ export function App() {
     <>
       <Canvas
         className="lienzo"
-        camera={{ fov: 70, near: 0.05, far: 80 }}
+        camera={{ fov: 70, near: 0.05, far: 90 }}
         dpr={[1, 1.5]}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         shadows={ALTA}
         aria-label="Biblioteca en 3D"
       >
         <color attach="background" args={['#0b0705']} />
-        <fogExp2 attach="fog" args={['#0b0705', 0.028]} />
+        <fogExp2 attach="fog" args={['#0b0705', 0.017]} />
         <Suspense fallback={null}>
           <Luces />
           <Edificio />
           <Libros />
           <Rotulos />
           <Velas />
+          <Nave />
           <Suspense fallback={null}>
             <Adornos />
           </Suspense>

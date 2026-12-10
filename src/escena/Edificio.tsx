@@ -21,6 +21,7 @@ import {
 import { ALTA } from '../calidad';
 import { useEstado } from '../estado';
 import { geometriaDeCajas, unirGeometrias, uvEnMetros } from './geometria';
+import { cajasNave } from './alzado';
 import {
   adornos,
   barandillas,
@@ -119,6 +120,7 @@ function useGeometriasVisibles(): [Material, BufferGeometry][] {
       ...piezasMesas().visual,
       ...iluminacion().bronce,
       ...adornos().pedestales,
+      ...cajasNave(),
     ];
     const agrupadas = new Map<Material, Caja[]>();
     for (const c of cajas) {
@@ -165,7 +167,7 @@ function geometriaColision(modo: ModoEscalera): BufferGeometry {
 function geometriaColumna(c: Columna): LatheGeometry {
   const r = c.radio;
   const h = c.alto;
-  const capitel = Math.min(0.9, h * 0.14);
+  const capitel = Math.min(Math.max(0.9, r * 2.6), h * 0.14);
   const p = (x: number, y: number) => new Vector2(x, y);
   const perfil = [
     p(0, 0),
@@ -245,9 +247,15 @@ export function Instancias({ geometria, material, matrices, colores, sombra = tr
   return <instancedMesh ref={ref} args={[geometria, material, matrices.length]} castShadow={ALTA && sombra} receiveShadow={ALTA && sombra} />;
 }
 
+let cache: Record<Material, MeshLambertMaterial> | null = null;
+/** Los materiales del edificio, compartidos con la parte alta de la nave. */
+export function materialesEdificio(): Record<Material, MeshLambertMaterial> {
+  return (cache ??= crearMateriales());
+}
+
 export function Edificio() {
   const geometrias = useGeometriasVisibles();
-  const materiales = useMemo(crearMateriales, []);
+  const materiales = useMemo(materialesEdificio, []);
   const modo = useEstado((s) => s.modoEscalera);
   const colision = useMemo(() => geometriaColision(modo), [modo]);
   const grupo = useRef<Group>(null);
