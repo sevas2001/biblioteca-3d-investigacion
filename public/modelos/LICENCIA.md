@@ -14,3 +14,7 @@ Modelos de [Poly Haven](https://polyhaven.com), publicados con licencia **CC0** 
 Descargados el 2026-12-10 con la API pública `https://api.polyhaven.com/files/<recurso>`.
 
 Las ánforas y los pedestales no son modelos descargados: se generan por código.
+
+## Carpeta `taller`
+
+Los modelos de `taller/` (armario de rollos, esfera armilar, atril, escalera de mano y capitel de palma) no son de terceros: los genera el guion `scripts/blender/modelar.py` con Blender. Se pueden regenerar cuando se quiera.

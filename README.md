@@ -69,6 +69,19 @@ docs/DECISIONES.md  decisiones tomadas y lo que falta comprobar
 
 three.js 0.187 con WebGLRenderer, react-three-fiber 9, drei 10 y BVHEcctrl 0.0.18 para el personaje. La primera persona se monta a mano con `PointerLockControls`. Todos los libros son un único `InstancedMesh`. Vite 8 y TypeScript.
 
+
+## Piezas modeladas en Blender
+
+El armario de rollos, la esfera armilar, los atriles, las escaleras de mano y los capiteles de palma salen de un guion de Blender, [scripts/blender/modelar.py](scripts/blender/modelar.py), que los exporta a `public/modelos/taller/`. Los `.glb` ya están en el repositorio: Blender solo hace falta para cambiarlos.
+
+Para regenerarlos (con Blender 4.5 LTS; la ruta de `blender` depende de dónde lo tengas):
+
+```
+blender --background --python scripts/blender/modelar.py -- public/modelos/taller
+```
+
+Con una carpeta más al final, deja además una imagen de cada pieza para revisarla sin abrir Blender.
+
 ## Recursos de terceros
 
 Las texturas de `public/texturas/` y los modelos de `public/modelos/` (estatuas, bustos y vasijas) son de Poly Haven (CC0); el detalle está en [public/texturas/LICENCIA.md](public/texturas/LICENCIA.md) y [public/modelos/LICENCIA.md](public/modelos/LICENCIA.md). El resto de texturas y todos los sonidos se generan por código.

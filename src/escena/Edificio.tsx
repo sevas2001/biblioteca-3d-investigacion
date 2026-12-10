@@ -41,6 +41,7 @@ import {
   piezasMesas,
   rampa,
   rollos,
+  taller,
 } from './planos';
 import { artesonado, estrias, losas, madera, marmol, papiro, sillares, tarima, tela } from './texturas';
 
@@ -121,6 +122,7 @@ function useGeometriasVisibles(): [Material, BufferGeometry][] {
       ...iluminacion().bronce,
       ...adornos().pedestales,
       ...cajasNave(),
+      ...taller().cajas,
     ];
     const agrupadas = new Map<Material, Caja[]>();
     for (const c of cajas) {
@@ -160,6 +162,7 @@ function geometriaColision(modo: ModoEscalera): BufferGeometry {
     ...piezasMesas().colision,
     ...iluminacion().colision,
     ...adornos().colision,
+    ...taller().colision,
   ]);
 }
 
@@ -169,7 +172,11 @@ function geometriaColumna(c: Columna): LatheGeometry {
   const h = c.alto;
   const capitel = Math.min(Math.max(0.9, r * 2.6), h * 0.14);
   const p = (x: number, y: number) => new Vector2(x, y);
-  const perfil = [
+  // Las columnas gigantes llevan un capitel modelado en Blender: aquí el fuste sube liso hasta arriba.
+  const gigante = r >= 0.8;
+  const perfil = gigante
+    ? [p(0, 0), p(r * 1.55, 0), p(r * 1.55, 0.22), p(r * 1.3, 0.3), p(r * 1.38, 0.44), p(r * 1.12, 0.62), p(r * 1.04, 0.7), p(r * 1.06, h * 0.3), p(r * 0.93, h - 2.3), p(r * 0.93, h - 0.3), p(0, h - 0.3)]
+    : [
     p(0, 0),
     p(r * 1.55, 0),
     p(r * 1.55, 0.1),

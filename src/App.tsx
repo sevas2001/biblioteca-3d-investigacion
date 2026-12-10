@@ -11,6 +11,7 @@ import { Mano } from './escena/Mano';
 import { Nave } from './escena/Nave';
 import { Rotulos } from './escena/Rotulos';
 import { Sonidos } from './escena/Sonidos';
+import { Taller } from './escena/Taller';
 import { Velas } from './escena/Velas';
 import { ALTA } from './calidad';
 import { useEstado } from './estado';
@@ -121,6 +122,9 @@ export function App() {
           <Nave />
           <Suspense fallback={null}>
             <Adornos />
+          </Suspense>
+          <Suspense fallback={null}>
+            <Taller />
           </Suspense>
           <Cine />
           <Jugador />

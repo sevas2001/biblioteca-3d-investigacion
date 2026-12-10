@@ -188,3 +188,36 @@ Pediste (por voz) algo grande, alto, con candelabros y vidrieras.
 
 - Fps en tu gráfica: la escena pesa bastante más que antes.
 - Choque contra las columnas gigantes (usan la misma colisión que las anteriores, pero no hice una prueba específica).
+
+---
+
+# Sexta tanda: piezas modeladas en Blender
+
+## Hecho
+
+- **Blender 4.5.17 LTS** descargado de `download.blender.org` (zip portátil, sin instalador), fuera del repositorio. La suma SHA-256 del zip coincidía con la publicada.
+- **Guion de modelado** `scripts/blender/modelar.py`: genera cinco piezas y las exporta a `.glb`.
+  - Armario de rollos (nichos con rollos de papiro apilados, varillas y etiquetas).
+  - Esfera armilar de bronce sobre pie torneado, inclinada a la latitud de Alejandría.
+  - Atril con un rollo abierto.
+  - Escalera de mano.
+  - Capitel de palma para las cuatro columnas gigantes.
+- **Colocación** (`taller()` en `src/escena/planos.ts`, `src/escena/Taller.tsx`): cuatro armarios bajo la entreplanta, dos esferas, dos atriles junto a la entrada, tres escaleras apoyadas en estanterías y cuatro capiteles.
+- **Medallón de mármoles** en el suelo, entre la entrada y la escalera (textura generada por código).
+
+## Decisiones
+
+- Los modelos salen de un **guion**, no de modelar a mano: así se pueden regenerar y revisar, y no hay archivos `.blend` binarios en el repositorio.
+- Los modelos solo traen el **nombre** del material; la aplicación los viste con los materiales del edificio, para que casen con el resto.
+- Las columnas gigantes pierden su capitel de torno y llevan el de Blender; las pequeñas no cambian.
+- De la lista de referencias (Biblioteca de Celso, Museo de Alejandría) quedan sin hacer el ábside con estatua, la exedra con bancos y los nichos en el propio muro.
+
+## Comprobado
+
+- `npm run build` y `npm test` (27 tests).
+- En el navegador: las cinco piezas y el medallón se ven con sus materiales, en calidad alta y baja; no se puede atravesar el armario, la esfera, el atril ni la columna gigante.
+
+## Sin comprobar
+
+- Fps en la gráfica del usuario (las piezas suman unos 112 000 triángulos más que antes).
+- Blender solo se usó sin ventana (`--background`); la interfaz no se abrió.

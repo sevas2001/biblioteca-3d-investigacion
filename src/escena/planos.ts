@@ -531,3 +531,49 @@ export function adornos(): { piezas: Pieza[]; anforas: Anfora[]; pedestales: Caj
   for (const a of anforas.slice(7)) colision.push({ centro: [a.pos[0], 0.5, a.pos[2]], tamano: [0.5, 1, 0.5], material: 'peldano' });
   return { piezas, anforas, pedestales, colision };
 }
+
+// ---------------------------------------------------------------------------
+// Piezas modeladas en Blender (scripts/blender/modelar.py → public/modelos/taller).
+
+export type PiezaTaller = 'armario_rollos' | 'esfera_armilar' | 'atril' | 'escalera' | 'capitel';
+
+export interface Colocada {
+  modelo: PiezaTaller;
+  pos: [number, number, number];
+  rotY: number;
+  escala?: number;
+}
+
+/** Centro del medallón de mármol del suelo, entre la entrada y la escalera. */
+export const MEDALLON = { x: 0, z: 6.55, radio: 2.3 };
+
+export function taller(): { piezas: Colocada[]; cajas: Caja[]; colision: Caja[] } {
+  const piezas: Colocada[] = [];
+  const cajas: Caja[] = [];
+  const colision: Caja[] = [];
+  // Armarios de rollos, de espaldas dos a dos, bajo la entreplanta.
+  for (const x of [-4.6, 4.6]) {
+    piezas.push({ modelo: 'armario_rollos', pos: [x, 0, -6.05], rotY: 0 }, { modelo: 'armario_rollos', pos: [x, 0, -6.55], rotY: Math.PI });
+    colision.push({ centro: [x, 1.2, -6.3], tamano: [2.4, 2.4, 1.05], material: 'madera' });
+  }
+  // Esferas armilares sobre una grada de mármol.
+  for (const [x, z] of [
+    [-8.6, 7.3],
+    [8.6, 8.5],
+  ]) {
+    cajas.push({ centro: [x, 0.07, z], tamano: [0.95, 0.14, 0.95], material: 'peldano' }, { centro: [x, 0.19, z], tamano: [0.76, 0.1, 0.76], material: 'peldano' });
+    piezas.push({ modelo: 'esfera_armilar', pos: [x, 0.24, z], rotY: x < 0 ? 0.5 : -0.9 });
+    colision.push({ centro: [x, 1, z], tamano: [0.95, 2, 0.95], material: 'peldano' });
+  }
+  // Atriles a los lados de la entrada, con el lector mirando hacia el centro.
+  for (const lado of [-1, 1]) {
+    piezas.push({ modelo: 'atril', pos: [lado * 2.9, 0, 8.1], rotY: (-lado * Math.PI) / 2 });
+    colision.push({ centro: [lado * 2.9, 0.7, 8.1], tamano: [0.6, 1.4, 0.7], material: 'madera' });
+  }
+  // Escaleras de mano apoyadas en las estanterías (el modelo se inclina hacia -Z).
+  piezas.push({ modelo: 'escalera', pos: [-3, 0, -8.96], rotY: 0, escala: 0.8 }, { modelo: 'escalera', pos: [-10.96, 0, 1], rotY: Math.PI / 2, escala: 0.8 }, { modelo: 'escalera', pos: [7, 0, 8.96], rotY: Math.PI, escala: 0.8 });
+  colision.push({ centro: [-3, 0.6, -9.2], tamano: [0.6, 1.2, 0.6], material: 'madera' }, { centro: [-11.2, 0.6, 1], tamano: [0.6, 1.2, 0.6], material: 'madera' }, { centro: [7, 0.6, 9.2], tamano: [0.6, 1.2, 0.6], material: 'madera' });
+  // Capiteles de palma sobre las cuatro columnas gigantes.
+  for (const c of columnas()) if (c.radio >= 0.8) piezas.push({ modelo: 'capitel', pos: [c.x, c.alto - 2.35, c.z], rotY: 0 });
+  return { piezas, cajas, colision };
+}

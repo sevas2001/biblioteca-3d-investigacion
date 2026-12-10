@@ -745,3 +745,97 @@ export function hazDeLuz(): CanvasTexture {
   t.flipY = false;
   return t;
 }
+
+/** Medallón de mármoles de colores para el suelo (opus sectile): rosa de los vientos entre cenefas. */
+export function medallon(): CanvasTexture {
+  const N = 1024;
+  const [c, ctx] = lienzo(N, N);
+  const r = azar(1201);
+  const m = N / 2;
+  const CREMA = [38, 30, 72] as const;
+  const ROJO = [8, 52, 30] as const;
+  const VERDE = [150, 30, 24] as const;
+  const NEGRO = [30, 8, 12] as const;
+  const OCRE = [36, 60, 48] as const;
+  const pieza = (col: readonly [number, number, number]) => {
+    ctx.fillStyle = hsl(col[0], col[1], col[2] * (0.9 + r() * 0.2));
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(20,14,10,0.8)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  };
+  const corona = (r0: number, r1: number, n: number, cols: (readonly [number, number, number])[], giro = 0) => {
+    for (let i = 0; i < n; i++) {
+      const a0 = giro + (i / n) * Math.PI * 2;
+      const a1 = giro + ((i + 1) / n) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(m, m, r0, a0, a1);
+      ctx.arc(m, m, r1, a1, a0, true);
+      ctx.closePath();
+      pieza(cols[i % cols.length]);
+    }
+  };
+  ctx.fillStyle = '#17110c';
+  ctx.fillRect(0, 0, N, N);
+  corona(470, 510, 48, [NEGRO, CREMA]);
+  corona(440, 470, 1, [ROJO]);
+  // Cenefa de triángulos (dientes de lobo).
+  for (let i = 0; i < 40; i++) {
+    const a0 = (i / 40) * Math.PI * 2;
+    const a1 = ((i + 1) / 40) * Math.PI * 2;
+    const am = (a0 + a1) / 2;
+    ctx.beginPath();
+    ctx.arc(m, m, 440, a0, a1);
+    ctx.lineTo(m + Math.cos(am) * 380, m + Math.sin(am) * 380);
+    ctx.closePath();
+    pieza(VERDE);
+  }
+  ctx.beginPath();
+  ctx.arc(m, m, 380, 0, Math.PI * 2);
+  pieza(CREMA);
+  corona(330, 350, 1, [NEGRO]);
+  // Rosa de los vientos: 8 puntas largas y 8 cortas, cada una partida en dos tonos.
+  const punta = (a: number, largo: number, ancho: number, c1: readonly [number, number, number], c2: readonly [number, number, number]) => {
+    const px = m + Math.cos(a) * largo;
+    const py = m + Math.sin(a) * largo;
+    for (const [s, col] of [
+      [-1, c1],
+      [1, c2],
+    ] as const) {
+      ctx.beginPath();
+      ctx.moveTo(m, m);
+      ctx.lineTo(m + Math.cos(a + s * ancho) * largo * 0.3, m + Math.sin(a + s * ancho) * largo * 0.3);
+      ctx.lineTo(px, py);
+      ctx.closePath();
+      pieza(col);
+    }
+  };
+  for (let i = 0; i < 8; i++) punta(((i + 0.5) / 8) * Math.PI * 2, 215, 0.42, OCRE, CREMA);
+  for (let i = 0; i < 8; i++) punta((i / 8) * Math.PI * 2, 320, 0.4, i % 2 ? ROJO : NEGRO, i % 2 ? OCRE : VERDE);
+  ctx.beginPath();
+  ctx.arc(m, m, 56, 0, Math.PI * 2);
+  pieza(ROJO);
+  ctx.beginPath();
+  ctx.arc(m, m, 30, 0, Math.PI * 2);
+  pieza(OCRE);
+  // Veteado y desgaste.
+  for (let i = 0; i < 70; i++) {
+    ctx.strokeStyle = `rgba(${r() < 0.5 ? '255,245,225' : '20,14,10'},${0.05 + r() * 0.1})`;
+    ctx.lineWidth = 0.6 + r() * 1.6;
+    ctx.beginPath();
+    let x = r() * N;
+    let y = r() * N;
+    ctx.moveTo(x, y);
+    for (let k = 0; k < 6; k++) {
+      x += (r() - 0.5) * 160;
+      y += (r() - 0.5) * 160;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  grano(ctx, r, N, N, 9000, 0.07, 3);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
