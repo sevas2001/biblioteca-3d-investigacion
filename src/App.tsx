@@ -5,6 +5,7 @@ import { Edificio } from './escena/Edificio';
 import { Jugador } from './escena/Jugador';
 import { Libros } from './escena/Libros';
 import { Metricas } from './escena/Metricas';
+import { Mano } from './escena/Mano';
 import { Rotulos } from './escena/Rotulos';
 import { Velas } from './escena/Velas';
 import { useEstado } from './estado';
@@ -104,6 +105,7 @@ export function App() {
           <Velas />
           <Cine />
           <Jugador />
+          <Mano />
           <Metricas />
         </Suspense>
       </Canvas>

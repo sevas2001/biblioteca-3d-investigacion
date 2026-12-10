@@ -188,6 +188,7 @@ function Interaccion() {
       else if (e.code === 'Comma') saltar(-10);
       else if (e.code === 'Period') saltar(10);
       else if (e.code === 'KeyM') alternarSilencio();
+      else if (e.code === 'KeyF') useEstado.setState((s) => ({ velaEnMano: !s.velaEnMano }));
     };
     window.addEventListener('mousedown', raton);
     window.addEventListener('keydown', tecla);

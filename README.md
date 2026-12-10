@@ -20,6 +20,7 @@ Abre <http://localhost:5180>. En la portada, en **Tus carpetas**, pulsa **Añadi
 
 - **Entrar**: captura el ratón. `W A S D` o flechas para andar, `Mayús` correr, `Espacio` saltar, ratón para mirar.
 - **Abrir un libro**: apúntalo con la retícula (se ilumina y sale su nombre) y haz clic o pulsa `E`.
+- **Vela en la mano**: alumbra lo que tienes cerca; `F` la guarda o la saca.
 - **Sala de cine**: tras el arco de la pared derecha de la planta baja. Apunta a la pantalla y pulsa `E` para elegir uno de los vídeos de tus carpetas. Paseando: `P` pausa, `,` y `.` saltan 10 s, `M` silencia. También se puede proyectar desde la ficha de un vídeo.
 - **Esc** suelta el ratón; **L** abre la lista (búsqueda y filtros, sin 3D); **F3** muestra las métricas (fps, draw calls, triángulos).
 - Parámetros de la URL: `?metricas` (panel abierto al empezar), `?escalera=peldanos` o `?escalera=rampa` (colisión de la escalera; por defecto rampa).

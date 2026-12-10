@@ -46,6 +46,9 @@ export function Portada() {
           </li>
           <li>Ratón: mirar · la escalera está enfrente y sube a la entreplanta</li>
           <li>
+            Llevas una vela en la mano que alumbra lo que tienes cerca · <kbd>F</kbd> la guarda o la saca
+          </li>
+          <li>
             Sala de cine: tras el arco de la pared derecha. Apunta a la pantalla y pulsa <kbd>E</kbd> · <kbd>P</kbd> pausa · <kbd>,</kbd> <kbd>.</kbd> ±10 s · <kbd>M</kbd> silencio
           </li>
           <li>

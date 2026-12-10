@@ -41,6 +41,8 @@ interface Estado {
   cine: EstadoCine;
   pantalla: Object3D | null;
   metricasVisibles: boolean;
+  /** Lleva la vela en la mano al pasear (tecla F). */
+  velaEnMano: boolean;
   errorPuntero?: string;
   /** Referencias de la escena compartidas con la interacción. */
   mallaLibros: InstancedMesh | null;
@@ -68,6 +70,7 @@ export const useEstado = create<Estado>()((set) => ({
   cine: { indice: null, estado: 'vacio', duracion: 0, proporcion: 16 / 9, volumen: 0.8, silencio: false },
   pantalla: null,
   metricasVisibles: new URLSearchParams(location.search).has('metricas'),
+  velaEnMano: true,
   mallaLibros: null,
   oclusores: [],
   entrar: () => {},
