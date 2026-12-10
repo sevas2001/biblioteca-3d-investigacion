@@ -28,4 +28,4 @@ Todo esto se cumple a la vez:
 - `README.md` y `docs/DECISIONES.md` escritos; rama confirmada y subida.
 
 ## Fuera de alcance esta noche
-Sala de cine y Jellyfin, colocar libros a mano (idea de Reggente 2019), minimapa, modelos 3D externos.
+Jellyfin (la sala de cine con vídeos locales se hizo en la segunda tanda, ver docs/DECISIONES.md), colocar libros a mano (idea de Reggente 2019), minimapa, modelos 3D externos.

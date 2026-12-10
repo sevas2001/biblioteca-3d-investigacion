@@ -34,3 +34,24 @@ export function unirGeometrias(gs: BufferGeometry[]): BufferGeometry {
   gs.forEach((x) => x.dispose());
   return g;
 }
+
+/**
+ * Sustituye las UV por coordenadas del mundo en metros, eligiendo el plano
+ * según hacia dónde mira cada cara. Así una textura enlosable se ve a la
+ * misma escala en cualquier caja, mida lo que mida.
+ */
+export function uvEnMetros(g: BufferGeometry): BufferGeometry {
+  const pos = g.getAttribute('position');
+  const nor = g.getAttribute('normal');
+  const uv = g.getAttribute('uv');
+  for (let i = 0; i < pos.count; i++) {
+    const ax = Math.abs(nor.getX(i));
+    const ay = Math.abs(nor.getY(i));
+    const az = Math.abs(nor.getZ(i));
+    if (ay >= ax && ay >= az) uv.setXY(i, pos.getX(i), pos.getZ(i));
+    else if (ax >= az) uv.setXY(i, pos.getZ(i), pos.getY(i));
+    else uv.setXY(i, pos.getX(i), pos.getY(i));
+  }
+  uv.needsUpdate = true;
+  return g;
+}

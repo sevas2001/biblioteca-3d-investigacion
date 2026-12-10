@@ -1,18 +1,27 @@
 /**
  * Servidor local de la biblioteca (solo en `npm run dev` y `npm run preview`).
  *
- * - GET /api/catalogo      → devuelve catalogo/catalogo.json (404 si no existe).
- * - GET /api/archivo/:id   → contenido de un archivo del catálogo, buscado por id.
+ * Lectura:
+ * - GET  /api/catalogo         → catalogo/catalogo.json, o { sinCatalogo: true } si no existe.
+ * - GET  /api/archivo/:id      → contenido de un archivo del catálogo, buscado por id.
+ * - GET  /api/carpetas         → carpetas configuradas.
+ * Cambios (solo desde la propia página, ver `peticionPropia`):
+ * - POST /api/carpetas         → { ruta } añade una carpeta y regenera el catálogo.
+ * - POST /api/carpetas/quitar  → { ruta } la quita y regenera.
+ * - POST /api/carpetas/elegir  → abre el selector de carpetas de Windows y añade la elegida.
+ * - POST /api/catalogo/actualizar → vuelve a recorrer las carpetas.
  *
- * Nunca acepta rutas del navegador: solo ids que estén en el catálogo, y
- * comprueba que la ruta resultante siga dentro de la carpeta raíz. Las
- * respuestas llevan `nosniff` y, salvo PDF, `Content-Security-Policy: sandbox`
- * para que un HTML o SVG del disco no pueda ejecutar scripts en este origen.
+ * Los archivos nunca se piden por ruta: solo por un id que esté en el
+ * catálogo, y se comprueba que la ruta resultante siga dentro de la carpeta
+ * raíz. Las respuestas llevan `nosniff` y, salvo PDF, `Content-Security-Policy:
+ * sandbox` para que un HTML o SVG del disco no pueda ejecutar scripts aquí.
  */
+import { execFile } from 'node:child_process';
 import { createReadStream, promises as fs } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import type { Connect, Plugin } from 'vite';
+import { guardarConfig, leerConfig, motivoRechazo, regenerarDesdeConfig } from '../scripts/catalogo-lib.mjs';
 import type { Catalogo, Elemento } from '../src/catalogo/esquema.ts';
 import { validarCatalogo } from '../src/catalogo/esquema.ts';
 import { MIME } from '../src/catalogo/tiposArchivo.ts';
@@ -24,8 +33,43 @@ interface Indice {
   raices: Map<string, string>;
 }
 
-export function pluginArchivos(rutaCatalogo: string): Plugin {
+class ErrorPeticion extends Error {
+  constructor(
+    readonly codigo: number,
+    mensaje: string,
+  ) {
+    super(mensaje);
+  }
+}
+
+/** Abre el selector de carpetas nativo de Windows. Devuelve la ruta o null si se cancela. */
+function selectorDeCarpetas(): Promise<string | null> {
+  if (process.platform !== 'win32') return Promise.reject(new ErrorPeticion(501, 'El selector de carpetas solo está disponible en Windows. Pega la ruta a mano.'));
+  // Orden fija, sin datos del navegador. El formulario invisible en primer plano evita que el diálogo quede detrás.
+  const orden = [
+    'Add-Type -AssemblyName System.Windows.Forms',
+    '[Console]::OutputEncoding = [Text.Encoding]::UTF8',
+    '$d = New-Object System.Windows.Forms.FolderBrowserDialog',
+    "$d.Description = 'Elige una carpeta para la biblioteca'",
+    '$d.ShowNewFolderButton = $false',
+    '$f = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false; Opacity = 0 }',
+    '$f.Show(); $f.Activate()',
+    "if ($d.ShowDialog($f) -eq 'OK') { Write-Output $d.SelectedPath }",
+    '$f.Close()',
+  ].join('; ');
+  return new Promise((resolve, reject) => {
+    execFile('powershell.exe', ['-NoProfile', '-STA', '-NonInteractive', '-Command', orden], { timeout: 5 * 60_000, windowsHide: true }, (error, stdout) => {
+      if (error) return reject(new ErrorPeticion(500, 'No se pudo abrir el selector de carpetas. Pega la ruta a mano.'));
+      resolve(stdout.trim() || null);
+    });
+  });
+}
+
+export function pluginArchivos(raizProyecto: string, opciones: { regenerarAlArrancar?: boolean; selector?: () => Promise<string | null> } = {}): Plugin {
+  const rutaCatalogo = path.join(raizProyecto, 'catalogo', 'catalogo.json');
+  const elegir = opciones.selector ?? selectorDeCarpetas;
   let cache: Indice | null = null;
+  let ocupado: Promise<unknown> = Promise.resolve();
 
   async function cargar(): Promise<Indice | null> {
     const st = await fs.stat(rutaCatalogo).catch(() => null);
@@ -47,6 +91,89 @@ export function pluginArchivos(rutaCatalogo: string): Plugin {
     res.end(JSON.stringify(dato));
   };
 
+  /**
+   * Los cambios solo se aceptan si vienen de la propia página: mismo origen y
+   * cuerpo JSON. Otra web abierta en el navegador no puede cumplir las dos
+   * cosas sin que el navegador le pida antes un permiso (CORS) que aquí no se da.
+   */
+  function peticionPropia(req: IncomingMessage): boolean {
+    const origen = req.headers.origin;
+    if (!origen || !req.headers.host) return false;
+    try {
+      if (new URL(origen).host !== req.headers.host) return false;
+    } catch {
+      return false;
+    }
+    return (req.headers['content-type'] ?? '').startsWith('application/json');
+  }
+
+  async function leerCuerpo(req: IncomingMessage): Promise<Record<string, unknown>> {
+    const trozos: Buffer[] = [];
+    let total = 0;
+    for await (const t of req) {
+      total += (t as Buffer).length;
+      if (total > 10_000) throw new ErrorPeticion(413, 'Petición demasiado grande.');
+      trozos.push(t as Buffer);
+    }
+    try {
+      const dato: unknown = JSON.parse(Buffer.concat(trozos).toString('utf8') || '{}');
+      if (typeof dato !== 'object' || dato === null) throw new Error();
+      return dato as Record<string, unknown>;
+    } catch {
+      throw new ErrorPeticion(400, 'El cuerpo no es JSON válido.');
+    }
+  }
+
+  /** Los cambios de configuración van de uno en uno. */
+  function enCola<T>(tarea: () => Promise<T>): Promise<T> {
+    const r = ocupado.then(tarea, tarea);
+    ocupado = r.catch(() => {});
+    return r;
+  }
+
+  const mismaRuta = (a: string, b: string) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+
+  async function anadirCarpeta(ruta: unknown) {
+    const motivo = await motivoRechazo(ruta);
+    if (motivo) throw new ErrorPeticion(400, motivo);
+    const abs = path.resolve((ruta as string).trim());
+    const config = await leerConfig(raizProyecto);
+    if (!config.carpetas.some((c) => mismaRuta(path.resolve(c), abs))) config.carpetas.push(abs);
+    await guardarConfig(raizProyecto, config);
+    return regenerarDesdeConfig(raizProyecto);
+  }
+
+  async function cambios(req: IncomingMessage, res: ServerResponse, ruta: string) {
+    if (!peticionPropia(req)) throw new ErrorPeticion(403, 'Petición no permitida.');
+    const cuerpo = await leerCuerpo(req);
+    switch (ruta) {
+      case '/api/carpetas':
+        return enviarJson(res, 200, await enCola(() => anadirCarpeta(cuerpo.ruta)));
+      case '/api/carpetas/quitar':
+        return enviarJson(
+          res,
+          200,
+          await enCola(async () => {
+            if (typeof cuerpo.ruta !== 'string') throw new ErrorPeticion(400, 'Falta la ruta.');
+            const config = await leerConfig(raizProyecto);
+            const objetivo = path.resolve(cuerpo.ruta);
+            config.carpetas = config.carpetas.filter((c) => !mismaRuta(path.resolve(c), objetivo));
+            await guardarConfig(raizProyecto, config);
+            return regenerarDesdeConfig(raizProyecto);
+          }),
+        );
+      case '/api/carpetas/elegir': {
+        const elegida = await elegir();
+        if (!elegida) return enviarJson(res, 200, { cancelado: true });
+        return enviarJson(res, 200, await enCola(() => anadirCarpeta(elegida)));
+      }
+      case '/api/catalogo/actualizar':
+        return enviarJson(res, 200, await enCola(() => regenerarDesdeConfig(raizProyecto)));
+      default:
+        throw new ErrorPeticion(404, 'Ruta desconocida.');
+    }
+  }
+
   async function servirArchivo(req: IncomingMessage, res: ServerResponse, id: string, descargar: boolean) {
     const indice = await cargar();
     const elemento = indice?.porId.get(id);
@@ -57,7 +184,7 @@ export function pluginArchivos(rutaCatalogo: string): Plugin {
     const dentro = absoluta === raiz || absoluta.startsWith(raiz + path.sep);
     if (!dentro) return enviarJson(res, 403, { error: 'Ruta fuera de la carpeta catalogada.' });
     const st = await fs.lstat(absoluta).catch(() => null);
-    if (!st || !st.isFile()) return enviarJson(res, 404, { error: 'El archivo ya no existe o ha cambiado.' });
+    if (!st || !st.isFile()) return enviarJson(res, 404, { error: 'El archivo ya no existe o ha cambiado. Actualiza el catálogo.' });
 
     const ext = elemento.extension.toLowerCase();
     const tipo = MIME[ext] ?? 'text/plain; charset=utf-8';
@@ -71,10 +198,9 @@ export function pluginArchivos(rutaCatalogo: string): Plugin {
 
     const total = st.size;
     const rango = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
-    if (rango && total > 0) {
+    if (rango && total > 0 && (rango[1] || rango[2])) {
       let inicio = rango[1] ? Number(rango[1]) : total - Number(rango[2]);
       let fin = rango[1] && rango[2] ? Number(rango[2]) : total - 1;
-      if (!rango[1]) fin = total - 1;
       inicio = Math.max(0, inicio);
       fin = Math.min(total - 1, fin);
       if (inicio > fin) {
@@ -97,30 +223,50 @@ export function pluginArchivos(rutaCatalogo: string): Plugin {
   const middleware: Connect.NextHandleFunction = (req, res, next) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (!url.pathname.startsWith('/api/')) return next();
-    if (req.method !== 'GET' && req.method !== 'HEAD') return enviarJson(res, 405, { error: 'Método no permitido.' });
     (async () => {
+      if (req.method === 'POST') return cambios(req, res, url.pathname);
+      if (req.method !== 'GET' && req.method !== 'HEAD') throw new ErrorPeticion(405, 'Método no permitido.');
       if (url.pathname === '/api/catalogo') {
         const indice = await cargar();
         // 200 y no 404: que falte el catálogo es un caso normal y no debe salir como error en la consola.
         if (!indice) return enviarJson(res, 200, { sinCatalogo: true });
         return enviarJson(res, 200, indice.catalogo);
       }
+      if (url.pathname === '/api/carpetas') {
+        const config = await leerConfig(raizProyecto);
+        return enviarJson(res, 200, { carpetas: config.carpetas, selector: process.platform === 'win32' });
+      }
       const m = /^\/api\/archivo\/([0-9a-f]{16})$/.exec(url.pathname);
       if (m) return servirArchivo(req, res, m[1], url.searchParams.has('descargar'));
-      return enviarJson(res, 404, { error: 'Ruta desconocida.' });
+      throw new ErrorPeticion(404, 'Ruta desconocida.');
     })().catch((e: unknown) => {
-      if (!res.headersSent) enviarJson(res, 500, { error: e instanceof Error ? e.message : String(e) });
-      else res.destroy();
+      if (res.headersSent) return res.destroy();
+      if (e instanceof ErrorPeticion) return enviarJson(res, e.codigo, { error: e.message });
+      enviarJson(res, 500, { error: e instanceof Error ? e.message : String(e) });
     });
+  };
+
+  const alArrancar = async (avisar: (m: string) => void) => {
+    if (opciones.regenerarAlArrancar === false) return;
+    try {
+      const r = await regenerarDesdeConfig(raizProyecto);
+      if (r.carpetas.length) avisar(`Biblioteca: ${r.archivos} archivos de ${r.carpetas.length} carpeta(s).`);
+      else avisar('Biblioteca: sin carpetas configuradas (se muestra el catálogo de ejemplo). Elígelas en la portada.');
+      r.avisos.forEach((a) => avisar(`Biblioteca, aviso: ${a}`));
+    } catch (e) {
+      avisar(`Biblioteca: no se pudo actualizar el catálogo (${e instanceof Error ? e.message : String(e)}).`);
+    }
   };
 
   return {
     name: 'biblioteca-archivos-locales',
     configureServer(server) {
       server.middlewares.use(middleware);
+      void alArrancar((m) => server.config.logger.info(m));
     },
     configurePreviewServer(server) {
       server.middlewares.use(middleware);
+      void alArrancar((m) => server.config.logger.info(m));
     },
   };
 }

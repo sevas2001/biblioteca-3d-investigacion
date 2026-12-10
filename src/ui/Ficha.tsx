@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { type Accion, accionesPara, resolverTipo } from '../catalogo/tiposArchivo';
+import { proyectar } from '../cine/video';
 import { useEstado } from '../estado';
 import { fechaLegible, rutaCompleta, tamanoLegible, ubicacionLegible } from './formato';
 
@@ -56,6 +57,10 @@ export function Ficha() {
             const texto = new TextDecoder('utf-8', { fatal: false }).decode(buf);
             setVista({ tipo: 'texto', texto, recortado: el.tamano > MAX_TEXTO });
           } else setVista({ tipo: 'media' });
+          break;
+        case 'cine':
+          proyectar(indice!);
+          setAviso('Proyectando en la sala de cine: está tras el arco de la pared derecha de la planta baja.');
           break;
         case 'pestana':
           window.open(url, '_blank', 'noopener');
@@ -141,7 +146,14 @@ export function Ficha() {
                 );
               })}
             </div>
-            {sinArchivo && <p className="nota">Este es el catálogo de ejemplo: los archivos son inventados y no se pueden abrir.</p>}
+            {sinArchivo && (
+              <p className="aviso">
+                Este es un <strong>libro de ejemplo</strong>: el archivo es inventado y no se puede abrir. Para leer tus archivos de verdad, elige tus carpetas en la portada.{' '}
+                <button className="enlace" onClick={() => useEstado.setState({ seleccionado: null, vista: 'portada' })}>
+                  Elegir mis carpetas
+                </button>
+              </p>
+            )}
             {!tipo.vista && !sinArchivo && <p className="nota">La biblioteca no sabe mostrar este formato dentro del navegador.</p>}
             {aviso && (
               <p className="nota" role="status">

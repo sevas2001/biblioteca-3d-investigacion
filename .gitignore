@@ -6,3 +6,4 @@ catalogo/*.json
 .env
 .env.*
 .claude/
+biblioteca.config.json

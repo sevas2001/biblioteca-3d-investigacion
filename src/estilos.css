@@ -76,3 +76,26 @@ code { background: #efe4cc; padding: 0 0.3em; border-radius: 3px; }
 .lista th { position: sticky; top: -1rem; background: #efe4cc; }
 button.enlace { border: none; background: none; padding: 0; color: var(--acento); text-decoration: underline; text-align: left; }
 button.mas { margin-top: 1rem; }
+
+/* Tus carpetas */
+.carpetas { border: 1px solid #e2d6bd; border-radius: 8px; padding: 0.2rem 0.9rem 0.6rem; margin: 1rem 0; background: #fffaf0; }
+.lista-carpetas { list-style: none; padding: 0; margin: 0.4rem 0; }
+.lista-carpetas li { display: flex; align-items: center; gap: 0.6rem; padding: 0.2rem 0; }
+.lista-carpetas .ruta { flex: 1; }
+.carpetas .botones { margin: 0.6rem 0; }
+.pegar-ruta { display: flex; gap: 0.5rem; align-items: end; }
+.pegar-ruta label { flex: 1; display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.9em; color: var(--suave); }
+.pegar-ruta input { font: inherit; padding: 0.35em 0.5em; border: 1px solid #b9a888; border-radius: 6px; background: #fff; }
+
+/* Cine */
+.proyector .barra { display: flex; flex-direction: column; gap: 0.2rem; margin: 0.4rem 0 0.7rem; }
+.proyector .barra input { width: 100%; }
+.volumen { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--suave); }
+.videos { list-style: none; padding: 0; margin: 0.4rem 0; }
+.videos li { display: grid; grid-template-columns: max-content 1fr; gap: 0 0.7rem; align-items: center; padding: 0.35rem 0; border-bottom: 1px solid #e8dcc3; }
+.videos li button { grid-row: span 2; }
+.videos .nombre { word-break: break-all; }
+.videos .nota { grid-column: 2; margin: 0; }
+.buscar { font: inherit; padding: 0.35em 0.5em; border: 1px solid #b9a888; border-radius: 6px; width: 100%; background: #fff; }
+.ficha-pie { gap: 1rem; align-items: center; }
+.atajos { margin: 0 auto 0 0; }

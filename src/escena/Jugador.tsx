@@ -4,6 +4,7 @@ import BVHEcctrl, { type BVHEcctrlApi, characterStatus } from 'bvhecctrl';
 import { useEffect, useRef } from 'react';
 import { Raycaster, Vector2 } from 'three';
 import type { PointerLockControls as PointerLockControlsImpl } from 'three-stdlib';
+import { alternarPausa, alternarSilencio, saltar } from '../cine/video';
 import { useEstado } from '../estado';
 import { SALIDA } from './planos';
 
@@ -21,6 +22,7 @@ const CAPSULA: [number, number, number, number] = [0.3, 0.9, 4, 8];
 /** Altura de los ojos sobre el centro de la cápsula. */
 const OJOS = 0.6;
 const ALCANCE = 3.5;
+const ALCANCE_PANTALLA = 16;
 
 /**
  * Primera persona hecha a mano: BVHEcctrl mueve una cápsula invisible
@@ -28,9 +30,9 @@ const ALCANCE = 3.5;
  * gira la cámara con el ratón; BVHEcctrl ya mueve según la dirección de la
  * cámara, así que W siempre es "hacia donde miro".
  */
-const alBloquear = () => useEstado.setState({ vista: 'paseo', errorPuntero: undefined, seleccionado: null });
+const alBloquear = () => useEstado.setState({ vista: 'paseo', errorPuntero: undefined, seleccionado: null, cartelera: false });
 const alDesbloquear = () => {
-  if (useEstado.getState().vista === 'paseo') useEstado.setState({ vista: 'portada', mirando: null });
+  if (useEstado.getState().vista === 'paseo') useEstado.setState({ vista: 'portada', mirando: null, mirandoPantalla: false });
 };
 
 export function Jugador() {
@@ -85,7 +87,7 @@ export function Jugador() {
         ecctrl.current?.resetLinVel();
       },
       mirar: (yaw: number, pitch = 0) => camera.rotation.set(pitch, yaw, 0, 'YXZ'),
-      activar: (si: boolean) => useEstado.setState({ vista: si ? 'paseo' : 'portada' }),
+      activar: (si: boolean) => useEstado.setState({ vista: si ? 'paseo' : 'portada', cartelera: false }),
     };
     Object.assign(window, { __jugador: api });
   }, [camera]);
@@ -120,7 +122,7 @@ function Interaccion() {
   useFrame(() => {
     const s = useEstado.getState();
     if (s.vista !== 'paseo' || !s.mallaLibros) {
-      if (s.mirando !== null && s.vista !== 'paseo') useEstado.setState({ mirando: null });
+      if ((s.mirando !== null || s.mirandoPantalla) && s.vista !== 'paseo') useEstado.setState({ mirando: null, mirandoPantalla: false });
       return;
     }
     const rc = raycaster.current;
@@ -133,7 +135,14 @@ function Interaccion() {
       const tapa = rc.intersectObjects(s.oclusores, false).some((o) => o.distance < d - 0.02);
       if (!tapa) mirando = (s.mallaLibros.userData.indiceDeInstancia as number[])[golpes[0].instanceId];
     }
-    if (mirando !== s.mirando) useEstado.setState({ mirando });
+    // La pantalla del cine se puede señalar desde lejos (toda la sala).
+    let mirandoPantalla = false;
+    if (mirando === null && s.pantalla) {
+      rc.far = ALCANCE_PANTALLA;
+      const g = rc.intersectObject(s.pantalla, false);
+      if (g.length) mirandoPantalla = !rc.intersectObjects(s.oclusores, false).some((o) => o.distance < g[0].distance - 0.3);
+    }
+    if (mirando !== s.mirando || mirandoPantalla !== s.mirandoPantalla) useEstado.setState({ mirando, mirandoPantalla });
   });
 
   useEffect(() => {
@@ -157,17 +166,28 @@ function Interaccion() {
   useEffect(() => {
     const abrir = () => {
       const s = useEstado.getState();
-      if (s.vista !== 'paseo' || s.mirando === null) return;
-      const indice = s.mirando;
-      useEstado.setState({ vista: 'portada', mirando: null });
-      s.abrirFicha(indice, 'paseo');
-      document.exitPointerLock?.();
+      if (s.vista !== 'paseo') return;
+      if (s.mirando !== null) {
+        const indice = s.mirando;
+        useEstado.setState({ vista: 'portada', mirando: null });
+        s.abrirFicha(indice, 'paseo');
+        document.exitPointerLock?.();
+      } else if (s.mirandoPantalla) {
+        useEstado.setState({ vista: 'portada', mirandoPantalla: false, cartelera: true });
+        document.exitPointerLock?.();
+      }
     };
     const raton = (e: MouseEvent) => {
       if (e.button === 0 && document.pointerLockElement) abrir();
     };
     const tecla = (e: KeyboardEvent) => {
-      if (e.code === 'KeyE') abrir();
+      if (e.code === 'KeyE') return abrir();
+      // Mando del proyector mientras se pasea.
+      if (useEstado.getState().vista !== 'paseo') return;
+      if (e.code === 'KeyP') alternarPausa();
+      else if (e.code === 'Comma') saltar(-10);
+      else if (e.code === 'Period') saltar(10);
+      else if (e.code === 'KeyM') alternarSilencio();
     };
     window.addEventListener('mousedown', raton);
     window.addEventListener('keydown', tecla);

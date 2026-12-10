@@ -27,7 +27,7 @@ export async function cargarCatalogo(): Promise<CatalogoCargado> {
       if (!errores.length) return { catalogo: dato as Catalogo, origen: 'local' };
       aviso = `El catálogo local no es válido (${errores[0]}). Se muestra el de ejemplo.`;
     } catch {
-      aviso = 'No hay catálogo propio. Se muestra uno de ejemplo con archivos inventados. Genera el tuyo con: npm run catalogo -- "ruta de la carpeta"';
+      aviso = undefined; // Lo explica el panel «Tus carpetas» de la portada.
     }
   }
   const dato = await pedir(`${import.meta.env.BASE_URL}catalogo-ejemplo.json`);

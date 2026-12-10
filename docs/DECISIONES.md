@@ -4,13 +4,13 @@ Durante la noche decidí yo las dudas que fueron saliendo. Aquí las tienes, jun
 
 ## Decisiones
 
-1. **Lectura de carpetas: script de Node, no File System Access API.** Funciona en cualquier navegador (la API solo existe en Chromium). Saca el tamaño y las fechas sin pedir permiso carpeta a carpeta. Genera el mismo catálogo JSON que usarán Jellyfin y la escena. El inconveniente es que hay que ejecutar `npm run catalogo` cada vez que cambian las carpetas.
+1. **Lectura de carpetas: script de Node, no File System Access API.** Funciona en cualquier navegador (la API solo existe en Chromium). Saca el tamaño y las fechas sin pedir permiso carpeta a carpeta. Genera el mismo catálogo JSON que usarán Jellyfin y la escena. *(Actualizado en la segunda tanda: ya no hace falta la terminal; ver abajo.)*
 2. **Servidor local de archivos** como plugin de Vite (solo en `dev` y `preview`). Sirve archivos por id del catálogo para la vista previa. Lleva cabeceras `nosniff` y `CSP sandbox` (salvo en PDF) y tiene tests de rutas fuera de la raíz. Sin servidor (por ejemplo, abriendo `dist/` como estático) solo carga el catálogo de ejemplo.
 3. **«Qué se puede hacer» según el tipo:** leer texto y código (primeros 200 KB), ver imágenes, leer PDF, escuchar audio, ver vídeo, abrir en pestaña nueva, descargar una copia, copiar ruta y copiar nombre. Lo que **no** hice, a propósito: abrir con el programa del sistema ni ejecutar nada. Desde el navegador eso supone lanzar procesos del sistema y prefiero que lo decidas tú. Los `.exe`, `.msi`, `.dll` y `.apk` no se pueden ni descargar. Los HTML se muestran como código.
 4. **«Documentación» del archivo** = documentación del formato: qué es, para qué sirve y con qué programas se abre. Hay unas 90 extensiones en [src/catalogo/tiposArchivo.ts](../src/catalogo/tiposArchivo.ts), con textos generales que escribí yo. Si te referías a otra cosa (por ejemplo, notas tuyas por archivo), dímelo.
 5. **Agrupación:** una estantería temática por fuente y primera subcarpeta (por ejemplo, «Apuntes» o «Fotos»), con un rótulo encima. Dentro del grupo, orden por subcarpeta y luego por nombre. Cada grupo empieza en una estantería nueva.
 6. **Reparto entre plantas:** cada grupo nuevo va a la planta menos ocupada en proporción, así que la entreplanta también tiene libros aunque haya pocos archivos. Al principio llenaba primero la planta baja, pero con cientos de archivos la escalera llevaba a estanterías vacías.
-7. **Capacidad:** 57 estanterías (40 en la planta baja y 17 en la entreplanta) de 5 baldas. Probado con 3.012 archivos sin que sobre ninguno. Si no caben empezando cada grupo en estantería nueva, se colocan seguidos. Lo que aun así no cabe solo sale en la lista, con aviso en la portada.
+7. **Capacidad:** 56 estanterías (39 en la planta baja y 17 en la entreplanta; una menos desde que se abrió el arco del cine) de 5 baldas. Probado con 3.012 archivos sin que sobre ninguno. Si no caben empezando cada grupo en estantería nueva, se colocan seguidos. Lo que aun así no cabe solo sale en la lista, con aviso en la portada.
 8. **Aspecto del libro:** el grosor crece con el logaritmo del tamaño del archivo; el alto y el fondo varían un poco según el id (estable). El color depende del tipo de archivo, con una leyenda en la portada.
 9. **Escalera:** probé las dos colisiones con BVHEcctrl, con teclas simuladas y la posición leída en cada paso:
    - `rampa` (rampa invisible sobre los peldaños, 33,7°): sube de y=0,95 a y=4,95 en unos 3 s, a velocidad constante.
@@ -49,7 +49,7 @@ Durante la noche decidí yo las dudas que fueron saliendo. Aquí las tienes, jun
 
 - **Capturar el ratón de verdad** (Pointer Lock) y mirar con el ratón. El panel del navegador automatizado no lo permite (pasó lo mismo en la investigación). Comprobé que el botón «Entrar» lo pide y que, si falla, sale un aviso. Moverse, mirar y abrir libros los probé con funciones de depuración (`window.__jugador`).
 - Fps reales y fluidez en tu máquina.
-- Vídeo (`.mp4`, `.mkv`), copiar al portapapeles, descargar y abrir en pestaña nueva: el código está escrito, pero no se probó con archivos reales.
+- Copiar al portapapeles, descargar y abrir en pestaña nueva: el código está escrito, pero no se probó. *(El vídeo ya está probado; ver la segunda tanda.)*
 - Uso con lector de pantalla (la lista usa tabla, botones y etiquetas, pero no se ha probado con uno).
 - Comportamiento con más de unos 9.000 archivos (no caben en las estanterías y solo saldrían en la lista).
 
@@ -63,3 +63,44 @@ Durante la noche decidí yo las dudas que fueron saliendo. Aquí las tienes, jun
 - ¿Quieres la acción «Abrir con el programa del sistema» (Bloc de notas, Acrobat…)? Habría que lanzar procesos desde el servidor local, limitados a tipos no ejecutables.
 - ¿Te vale agrupar por primera subcarpeta, o prefieres otra regla (por tipo, por fecha o temas puestos a mano)?
 - Siguiente paso propuesto: que puedas **colocar tú los libros** (la idea de Reggente 2019) guardando la posición en el catálogo o en un archivo aparte, y un **minimapa**.
+
+---
+
+# Segunda tanda (2026-12-10): archivos reales, sala de cine y aspecto
+
+## Por qué no se podía leer ningún archivo
+
+No fallaba el visor. La biblioteca estaba mostrando el **catálogo de ejemplo** (archivos inventados, sin contenido), porque el comando del README llevaba una ruta de muestra (`C:\ruta\a\tu\carpeta`) y no llegó a crearse un catálogo propio. Arreglo: las carpetas se eligen ahora en la portada.
+
+## Decisiones
+
+1. **Carpetas desde la portada.** Panel «Tus carpetas» con selector nativo de Windows (lo abre el servidor local con un comando fijo de PowerShell), campo para pegar la ruta, Quitar y Actualizar. Se guardan en `biblioteca.config.json` (ignorado por git). Se rechazan rutas relativas, inexistentes y raíces de unidad (`C:\`).
+2. **Las peticiones que cambian algo** (`POST`) exigen venir de la propia página (cabecera `Origin`) y en JSON, para que otra web abierta en el navegador no pueda tocar tus carpetas.
+3. **Carpeta de prueba para el cine:** `C:\Users\sevas\Videos` (dijiste «usa los que quieras»). Quedó configurada; se quita desde la portada.
+4. **Cine:** un `<video>` oculto + `THREE.VideoTexture`, como se decidió en la investigación. Sin hls.js (llegará con Jellyfin; el sitio está señalado en `src/cine/video.ts`). La sala es una habitación nueva tras un arco en la pared derecha; por eso se quitó una estantería.
+5. **El sonido** suena pleno dentro de la sala y se atenúa al alejarse (no es audio posicional real, solo volumen según la distancia).
+6. **Aspecto sin Blender ni recursos externos.** Todo es procedural: texturas pintadas con canvas al arrancar (losas, sillares, madera, artesonado, mármol, cuero de los lomos con filetes dorados), columnas torneadas con capitel de palma, lámparas de aro, candelabros, mesas con rollos de papiro.
+7. **Luz barata a propósito:** materiales Lambert, niebla, 9 luces de vela reales y 1 de la pantalla; el resto de llamas son decorativas (instancias + halo). Sin sombras proyectadas. Motivo: que vaya fluido en una gráfica integrada.
+8. **Colores de los lomos** más apagados (cuero teñido) en lugar de colores vivos; siguen indicando la categoría.
+
+## Comprobado (navegador del panel de Claude)
+
+- `npm run build` sin errores y `npm test` con 27 pruebas correctas.
+- Añadir `C:\Users\sevas\Videos` desde la portada: 6 archivos reales; los 6 vídeos se ven en la ficha (3 MKV y 3 MP4).
+- Cine: entrar andando por el arco; apuntar a la pantalla + `E` abre la cartelera; proyectar un MP4 y un MKV (también desde la ficha); `P`, `,`, `.`, `M`; el volumen baja de 0,8 dentro a 0,08 en el vestíbulo y 0,05 en la entreplanta.
+- Tras el cambio de aspecto: subir la escalera, chocar con una columna, retícula y ficha de un libro siguen funcionando.
+- Medidas con 745 libros: 13–22 draw calls, unos 44.000 triángulos.
+
+## Sin comprobar
+
+- Captura real del ratón y fps reales (el panel de pruebas no deja capturar el ratón y limita a unos 55 fps).
+- El selector nativo «Añadir carpeta…» (no puedo pulsar un diálogo de Windows); la vía de pegar la ruta sí.
+- Que el sonido se oiga (se comprobó el volumen por código, no con altavoces).
+- Rendimiento en tu gráfica con las luces nuevas.
+- Vídeos con códecs que Chromium no trae (H.265, AC-3, DTS): previsiblemente no se verán o no sonarán; no había ninguno para probar.
+- Otros navegadores (Firefox, Edge).
+
+## Para decidir tú
+
+- **Colocar los libros a mano sigue sin construirse**; solo estaba propuesto.
+- Si el aspecto procedural se queda corto, el siguiente escalón serían modelos o texturas CC0 (o Blender). No se usa nada externo sin preguntarte.

@@ -1,5 +1,6 @@
 import { CATEGORIAS, resolverTipo } from '../catalogo/tiposArchivo';
 import { useEstado } from '../estado';
+import { Carpetas } from './Carpetas';
 
 /** Pantalla de entrada (y de pausa al pulsar Esc). */
 export function Portada() {
@@ -18,7 +19,7 @@ export function Portada() {
         <h1>Biblioteca</h1>
         <p className="sub">
           {catalogo.elementos.length} archivos en {distribucion.grupos.length} estanterías temáticas
-          {origen === 'ejemplo' ? ' · catálogo de ejemplo' : ''}
+          {origen === 'ejemplo' ? ' · libros de ejemplo' : ''}
         </p>
         {aviso && <p className="aviso">{aviso}</p>}
         {distribucion.fuera.length > 0 && (
@@ -37,12 +38,16 @@ export function Portada() {
           </button>
           <button onClick={() => useEstado.setState({ vista: 'lista' })}>Ver como lista (L)</button>
         </div>
+        <Carpetas />
         <h2>Controles</h2>
         <ul className="controles">
           <li>
             <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> o flechas: andar · <kbd>Mayús</kbd>: correr · <kbd>Espacio</kbd>: saltar
           </li>
           <li>Ratón: mirar · la escalera está enfrente y sube a la entreplanta</li>
+          <li>
+            Sala de cine: tras el arco de la pared derecha. Apunta a la pantalla y pulsa <kbd>E</kbd> · <kbd>P</kbd> pausa · <kbd>,</kbd> <kbd>.</kbd> ±10 s · <kbd>M</kbd> silencio
+          </li>
           <li>
             Apunta a un libro y haz clic o pulsa <kbd>E</kbd>: abre su ficha
           </li>

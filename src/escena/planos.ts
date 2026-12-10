@@ -7,9 +7,11 @@
  *   Planta baja:  X ∈ [-12, 12], Z ∈ [-10, 10], suelo en y = 0.
  *   Entreplanta:  X ∈ [-12, 12], Z ∈ [-10, -2], suelo en y = 4.
  *   Escalera:     X ∈ [-1.2, 1.2], sube de Z = 4 (abajo) a Z = -2 (arriba).
+ *   Sala de cine: X ∈ [12.3, 27.3], Z ∈ [-1.5, 9.5], tras un arco en la pared
+ *                 derecha (Z ∈ [3, 5]). La pantalla está en la pared del fondo (X = 27.3).
  */
 
-export type Material = 'suelo' | 'pared' | 'techo' | 'madera' | 'maderaOscura' | 'peldano' | 'barandilla';
+export type Material = 'suelo' | 'tarima' | 'pared' | 'techo' | 'madera' | 'maderaOscura' | 'peldano' | 'barandilla' | 'tela';
 
 export interface Caja {
   centro: [number, number, number];
@@ -34,6 +36,16 @@ export const MEDIDAS = {
   escalera: { anchoMedio: 1.2, inicioZ: 4, peldanos: 20, huella: 0.3, tabica: 0.2 },
   barandilla: 1.05,
   estanteria: { ancho: 2, alto: 2.4, fondo: 0.4, baldas: 5, grosor: 0.025, lateral: 0.05 },
+  cine: {
+    x0: 12.3,
+    x1: 27.3,
+    z0: -1.5,
+    z1: 9.5,
+    alto: 6,
+    puerta: { z0: 3, z1: 5, alto: 3.2 },
+    /** Pantalla 16:9; `y` es la altura de su centro. */
+    pantalla: { ancho: 8.8, alto: 4.95, y: 3.25 },
+  },
 } as const;
 
 /** Posición de salida del visitante (centro de la cápsula). */
@@ -46,6 +58,7 @@ const P = MEDIDAS.pared;
 const E = MEDIDAS.alturaEntreplanta;
 const ZE = MEDIDAS.bordeEntreplantaZ;
 const ESC = MEDIDAS.escalera;
+const CINE = MEDIDAS.cine;
 
 /** Desde min/max a caja centrada. */
 function caja(min: [number, number, number], max: [number, number, number], material: Material): Caja {
@@ -60,12 +73,21 @@ function caja(min: [number, number, number], max: [number, number, number], mate
 export function estructura(): Caja[] {
   return [
     caja([-X - P, -0.2, -Z - P], [X + P, 0, Z + P], 'suelo'),
-    caja([-X, E - MEDIDAS.grosorForjado, -Z], [X, E, ZE], 'suelo'),
+    caja([-X, E - MEDIDAS.grosorForjado, -Z], [X, E, ZE], 'tarima'),
     caja([-X - P, H, -Z - P], [X + P, H + 0.2, Z + P], 'techo'),
     caja([-X - P, 0, -Z - P], [X + P, H, -Z], 'pared'),
     caja([-X - P, 0, Z], [X + P, H, Z + P], 'pared'),
     caja([-X - P, 0, -Z], [-X, H, Z], 'pared'),
-    caja([X, 0, -Z], [X + P, H, Z], 'pared'),
+    // Pared derecha, con el arco de entrada a la sala de cine.
+    caja([X, 0, -Z], [X + P, H, CINE.puerta.z0], 'pared'),
+    caja([X, 0, CINE.puerta.z1], [X + P, H, Z], 'pared'),
+    caja([X, CINE.puerta.alto, CINE.puerta.z0], [X + P, H, CINE.puerta.z1], 'pared'),
+    // Sala de cine.
+    caja([X + P, -0.2, CINE.z0 - P], [CINE.x1 + P, 0, CINE.z1 + P], 'suelo'),
+    caja([X + P, CINE.alto, CINE.z0 - P], [CINE.x1 + P, CINE.alto + 0.2, CINE.z1 + P], 'techo'),
+    caja([X + P, 0, CINE.z0 - P], [CINE.x1 + P, CINE.alto, CINE.z0], 'pared'),
+    caja([X + P, 0, CINE.z1], [CINE.x1 + P, CINE.alto, CINE.z1 + P], 'pared'),
+    caja([CINE.x1, 0, CINE.z0], [CINE.x1 + P, CINE.alto, CINE.z1], 'pared'),
   ];
 }
 
@@ -180,7 +202,11 @@ export function huecos(): Hueco[] {
   // Planta baja
   for (const x of fila(-X + 0.5, X - 0.5)) out.push({ x, y: 0, z: -Z + m, rotY: 0, planta: 0, pared: 'fondo' });
   for (const z of fila(-Z + 0.5, Z - 0.5)) out.push({ x: -X + m, y: 0, z, rotY: Math.PI / 2, planta: 0, pared: 'izquierda' });
-  for (const z of fila(-Z + 0.5, Z - 0.5)) out.push({ x: X - m, y: 0, z, rotY: -Math.PI / 2, planta: 0, pared: 'derecha' });
+  for (const z of fila(-Z + 0.5, Z - 0.5)) {
+    // El arco de la sala de cine ocupa el sitio de una estantería.
+    if (z + est.ancho / 2 > CINE.puerta.z0 + 1e-6 && z - est.ancho / 2 < CINE.puerta.z1 - 1e-6) continue;
+    out.push({ x: X - m, y: 0, z, rotY: -Math.PI / 2, planta: 0, pared: 'derecha' });
+  }
   for (const x of fila(-X + 1, X - 1)) out.push({ x, y: 0, z: Z - m, rotY: Math.PI, planta: 0, pared: 'frente' });
   // Entreplanta
   for (const x of fila(-X + 0.5, X - 0.5)) out.push({ x, y: E, z: -Z + m, rotY: 0, planta: 1, pared: 'fondo' });
@@ -218,4 +244,191 @@ export function baseBalda(i: number): number {
   const e = MEDIDAS.estanteria;
   const hueco = (e.alto - e.grosor) / e.baldas;
   return e.grosor + i * hueco;
+}
+
+// ---------------------------------------------------------------------------
+// Sala de cine, columnas, mesas y luz de velas
+// ---------------------------------------------------------------------------
+
+/** Centro y orientación de la pantalla (mira hacia -X, hacia las butacas). */
+export const PANTALLA = {
+  posicion: [CINE.x1 - 0.16, CINE.pantalla.y, (CINE.z0 + CINE.z1) / 2] as [number, number, number],
+  rotY: -Math.PI / 2,
+  ancho: CINE.pantalla.ancho,
+  alto: CINE.pantalla.alto,
+};
+
+/** Bancos, marco de la pantalla y cortinas. `colision` son los volúmenes sólidos. */
+export function mobiliarioCine(): { visual: Caja[]; colision: Caja[] } {
+  const visual: Caja[] = [];
+  const colision: Caja[] = [];
+  const zc = (CINE.z0 + CINE.z1) / 2;
+  // Bancos de madera en tres filas, con pasillo central frente al arco.
+  for (const x of [16.2, 18.4, 20.6]) {
+    for (const [za, zb] of [[CINE.z0 + 0.7, CINE.puerta.z0 - 0.1], [CINE.puerta.z1 + 0.1, CINE.z1 - 0.7]] as const) {
+      visual.push(caja([x, 0.38, za], [x + 0.55, 0.45, zb], 'madera'));
+      visual.push(caja([x + 0.02, 0.45, za + 0.03], [x + 0.53, 0.5, zb - 0.03], 'tela'));
+      visual.push(caja([x - 0.08, 0.3, za], [x, 1.0, zb], 'madera'));
+      for (const z of [za, zb - 0.08]) visual.push(caja([x - 0.08, 0, z], [x + 0.55, 0.38, z + 0.08], 'maderaOscura'));
+      colision.push(caja([x - 0.08, 0, za], [x + 0.55, 0.5, zb], 'madera'));
+    }
+  }
+  // Marco de la pantalla.
+  const { ancho, alto, y } = CINE.pantalla;
+  const xa = CINE.x1 - 0.2;
+  const m = 0.18;
+  visual.push(caja([xa, y + alto / 2, zc - ancho / 2 - m], [CINE.x1, y + alto / 2 + m, zc + ancho / 2 + m], 'maderaOscura'));
+  visual.push(caja([xa, y - alto / 2 - m, zc - ancho / 2 - m], [CINE.x1, y - alto / 2, zc + ancho / 2 + m], 'maderaOscura'));
+  visual.push(caja([xa, y - alto / 2, zc - ancho / 2 - m], [CINE.x1, y + alto / 2, zc - ancho / 2], 'maderaOscura'));
+  visual.push(caja([xa, y - alto / 2, zc + ancho / 2], [CINE.x1, y + alto / 2, zc + ancho / 2 + m], 'maderaOscura'));
+  // Cortinas a los lados.
+  visual.push(caja([CINE.x1 - 0.45, 0, CINE.z0], [CINE.x1 - 0.25, CINE.alto, zc - ancho / 2 - m], 'tela'));
+  visual.push(caja([CINE.x1 - 0.45, 0, zc + ancho / 2 + m], [CINE.x1 - 0.25, CINE.alto, CINE.z1], 'tela'));
+  colision.push(caja([CINE.x1 - 0.45, 0, CINE.z0], [CINE.x1, CINE.alto, CINE.z1], 'tela'));
+  // Jambas y dintel del arco de entrada.
+  const pz = CINE.puerta;
+  for (const z of [pz.z0, pz.z1 - 0.12]) visual.push(caja([X - 0.06, 0, z], [X + P + 0.06, pz.alto, z + 0.12], 'maderaOscura'));
+  visual.push(caja([X - 0.06, pz.alto - 0.14, pz.z0], [X + P + 0.06, pz.alto, pz.z1], 'maderaOscura'));
+  return { visual, colision };
+}
+
+export interface Columna {
+  x: number;
+  z: number;
+  alto: number;
+  radio: number;
+}
+
+/** Columnas: seis sostienen la entreplanta y cuatro grandes llegan al techo. */
+export function columnas(): Columna[] {
+  const out: Columna[] = [];
+  for (const x of [-10.4, -6.5, -2.6, 2.6, 6.5, 10.4]) out.push({ x, z: ZE - 0.45, alto: E - MEDIDAS.grosorForjado, radio: 0.24 });
+  for (const x of [-5.5, 5.5]) for (const z of [1.2, 7]) out.push({ x, z, alto: H, radio: 0.4 });
+  return out;
+}
+
+export interface Mesa {
+  x: number;
+  z: number;
+  /** Tamaño del tablero en X y en Z. */
+  ancho: number;
+  largo: number;
+  alto: number;
+}
+
+export function mesas(): Mesa[] {
+  return [
+    { x: -8.4, z: 4.6, ancho: 1, largo: 2.6, alto: 0.8 },
+    { x: 8.2, z: 0.3, ancho: 1, largo: 2.6, alto: 0.8 },
+  ];
+}
+
+export function piezasMesas(): { visual: Caja[]; colision: Caja[] } {
+  const visual: Caja[] = [];
+  const colision: Caja[] = [];
+  for (const t of mesas()) {
+    const [x0, x1, z0, z1] = [t.x - t.ancho / 2, t.x + t.ancho / 2, t.z - t.largo / 2, t.z + t.largo / 2];
+    visual.push(caja([x0, t.alto - 0.07, z0], [x1, t.alto, z1], 'madera'));
+    for (const [px, pz] of [[x0 + 0.06, z0 + 0.06], [x1 - 0.16, z0 + 0.06], [x0 + 0.06, z1 - 0.16], [x1 - 0.16, z1 - 0.16]]) {
+      visual.push(caja([px, 0, pz], [px + 0.1, t.alto - 0.07, pz + 0.1], 'maderaOscura'));
+    }
+    colision.push(caja([x0, 0, z0], [x1, t.alto, z1], 'madera'));
+  }
+  return { visual, colision };
+}
+
+export interface Vela {
+  /** Base de la vela. */
+  pos: [number, number, number];
+  alto: number;
+}
+
+export interface PuntoDeLuz {
+  pos: [number, number, number];
+  intensidad: number;
+  distancia: number;
+}
+
+/** Lámparas colgantes (aros de bronce con velas) y candelabros de pie. */
+export function iluminacion(): { bronce: Caja[]; velas: Vela[]; luces: PuntoDeLuz[]; colision: Caja[] } {
+  const bronce: Caja[] = [];
+  const velas: Vela[] = [];
+  const colision: Caja[] = [];
+  const b = (min: [number, number, number], max: [number, number, number]) => caja(min, max, 'barandilla');
+
+  // Lámparas colgantes.
+  const colgantes: { x: number; y: number; z: number; r: number; n: number; techo: number }[] = [
+    { x: 0, y: 5.3, z: 6.8, r: 0.9, n: 10, techo: H },
+    { x: -8, y: 5.3, z: 2.6, r: 0.7, n: 8, techo: H },
+    { x: 8, y: 5.3, z: 2.6, r: 0.7, n: 8, techo: H },
+  ];
+  for (const l of colgantes) {
+    bronce.push(b([l.x - 0.015, l.y + 0.5, l.z - 0.015], [l.x + 0.015, l.techo, l.z + 0.015]));
+    const seg = 16;
+    const largo = 2 * l.r * Math.sin(Math.PI / seg) + 0.02;
+    for (let i = 0; i < seg; i++) {
+      const a = (i / seg) * Math.PI * 2;
+      bronce.push({ centro: [l.x + Math.cos(a) * l.r, l.y, l.z + Math.sin(a) * l.r], tamano: [0.05, 0.06, largo], rotY: -a, material: 'barandilla' });
+    }
+    // Cuatro tirantes desde el aro hasta la cadena.
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const inclinacion = Math.atan2(l.r, 0.5);
+      const largoT = Math.hypot(l.r, 0.5);
+      bronce.push({ centro: [l.x + (Math.cos(a) * l.r) / 2, l.y + 0.25, l.z + (Math.sin(a) * l.r) / 2], tamano: [0.012, largoT, 0.012], rotY: Math.atan2(-Math.cos(a), -Math.sin(a)), rotX: inclinacion, material: 'barandilla' });
+    }
+    for (let i = 0; i < l.n; i++) {
+      const a = ((i + 0.5) / l.n) * Math.PI * 2;
+      velas.push({ pos: [l.x + Math.cos(a) * l.r, l.y + 0.03, l.z + Math.sin(a) * l.r], alto: 0.16 });
+    }
+  }
+
+  // Candelabros de pie: fuste, base, plato y tres velas.
+  const pies: [number, number, number][] = [
+    [-1.95, 0, 4.7], [1.95, 0, 4.7],
+    [-10.6, 0, 8.6], [10.6, 0, 8.6],
+    [-8.6, 0, -5.2], [8.6, 0, -5.2], [0, 0, -6.2],
+    [-9.2, E, -3.0], [9.2, E, -3.0], [-3.4, E, -3.0], [3.4, E, -3.0],
+    [13.4, 0, CINE.z0 + 0.7], [13.4, 0, CINE.z1 - 0.7],
+  ];
+  for (const [x, y, z] of pies) {
+    bronce.push(b([x - 0.16, y, z - 0.16], [x + 0.16, y + 0.04, z + 0.16]));
+    bronce.push(b([x - 0.025, y, z - 0.025], [x + 0.025, y + 1.45, z + 0.025]));
+    bronce.push(b([x - 0.2, y + 1.45, z - 0.03], [x + 0.2, y + 1.48, z + 0.03]));
+    bronce.push(b([x - 0.03, y + 1.45, z - 0.2], [x + 0.03, y + 1.48, z + 0.2]));
+    velas.push({ pos: [x - 0.17, y + 1.48, z], alto: 0.2 }, { pos: [x + 0.17, y + 1.48, z], alto: 0.2 }, { pos: [x, y + 1.48, z + 0.17], alto: 0.26 });
+    colision.push(caja([x - 0.12, y, z - 0.12], [x + 0.12, y + 1.5, z + 0.12], 'barandilla'));
+  }
+  // Velas sobre las mesas.
+  for (const t of mesas()) {
+    velas.push({ pos: [t.x - 0.25, t.alto, t.z - t.largo / 2 + 0.3], alto: 0.18 }, { pos: [t.x + 0.2, t.alto, t.z + t.largo / 2 - 0.35], alto: 0.13 });
+  }
+
+  // Pocas luces de verdad (son lo caro de dibujar); las llamas son solo decoración.
+  const luces: PuntoDeLuz[] = [
+    ...colgantes.map((l): PuntoDeLuz => ({ pos: [l.x, l.y - 0.25, l.z], intensidad: l.n * 3.2, distancia: 17 })),
+    { pos: [-6.5, 2.7, -5.6], intensidad: 18, distancia: 11 },
+    { pos: [6.5, 2.7, -5.6], intensidad: 18, distancia: 11 },
+    { pos: [0, 2.7, -6.8], intensidad: 12, distancia: 10 },
+    { pos: [-6, 6.5, -4.6], intensidad: 14, distancia: 12 },
+    { pos: [6, 6.5, -4.6], intensidad: 14, distancia: 12 },
+    { pos: [14.2, 2.6, (CINE.z0 + CINE.z1) / 2], intensidad: 7, distancia: 12 },
+  ];
+  return { bronce, velas, luces, colision };
+}
+
+/** Rollos de papiro sobre las mesas (decoración): centro, largo, radio y giro. */
+export function rollos(): { pos: [number, number, number]; largo: number; radio: number; rotY: number }[] {
+  const out: { pos: [number, number, number]; largo: number; radio: number; rotY: number }[] = [];
+  mesas().forEach((t, k) => {
+    // Un montón en pirámide y un par sueltos.
+    const z0 = t.z + (k ? -0.4 : 0.35);
+    const r = 0.035;
+    for (const [dx, dy] of [[-2, 0], [0, 0], [2, 0], [-1, 1.73], [1, 1.73], [0, 3.46]]) {
+      out.push({ pos: [t.x + 0.12 + dx * r, t.alto + r + dy * r, z0], largo: 0.34, radio: r, rotY: 0 });
+    }
+    out.push({ pos: [t.x - 0.2, t.alto + 0.03, t.z + (k ? 0.5 : -0.5)], largo: 0.3, radio: 0.03, rotY: 0.7 });
+    out.push({ pos: [t.x + 0.1, t.alto + 0.03, t.z + (k ? 0.85 : -0.85)], largo: 0.32, radio: 0.03, rotY: -0.4 });
+  });
+  return out;
 }

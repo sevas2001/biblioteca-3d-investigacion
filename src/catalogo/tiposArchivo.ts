@@ -1,5 +1,5 @@
 /**
- * Registro de tipos de archivo: categoría, color del lomo, documentación
+ * Registro de tipos de archivo: categoría, color del cuero del lomo, documentación
  * breve del formato y qué se puede hacer con él desde la biblioteca.
  *
  * Las descripciones son generales y no dependen de ninguna fuente externa.
@@ -30,18 +30,18 @@ export interface InfoCategoria {
 }
 
 export const CATEGORIAS: Record<Categoria, InfoCategoria> = {
-  texto: { nombre: 'Texto', color: '#d8cfb4', descripcion: 'Texto plano o con marcas ligeras, legible con cualquier editor.' },
-  codigo: { nombre: 'Código', color: '#3f7f5f', descripcion: 'Código fuente de un lenguaje de programación. Es texto plano.' },
-  datos: { nombre: 'Datos', color: '#2f6f8f', descripcion: 'Datos estructurados en texto (tablas, configuraciones, intercambio entre programas).' },
-  documento: { nombre: 'Documento', color: '#8f2f2f', descripcion: 'Documento con formato, maquetado para leer o imprimir.' },
-  hoja: { nombre: 'Hoja de cálculo', color: '#2f7f3a', descripcion: 'Tablas con fórmulas, propias de programas de hoja de cálculo.' },
-  presentacion: { nombre: 'Presentación', color: '#b8662a', descripcion: 'Diapositivas para presentar.' },
-  imagen: { nombre: 'Imagen', color: '#8a4f9e', descripcion: 'Imagen de mapa de bits o vectorial.' },
-  audio: { nombre: 'Audio', color: '#c0a030', descripcion: 'Sonido o música.' },
-  video: { nombre: 'Vídeo', color: '#30508f', descripcion: 'Vídeo, normalmente con audio.' },
-  comprimido: { nombre: 'Comprimido', color: '#6b6b6b', descripcion: 'Archivo que empaqueta y comprime otros archivos.' },
-  ejecutable: { nombre: 'Ejecutable', color: '#3a3a3a', descripcion: 'Programa o instalador. La biblioteca nunca lo ejecuta.' },
-  otro: { nombre: 'Otro', color: '#7a6a55', descripcion: 'Tipo no reconocido por la biblioteca.' },
+  texto: { nombre: 'Texto', color: '#b39c6c', descripcion: 'Texto plano o con marcas ligeras, legible con cualquier editor.' },
+  codigo: { nombre: 'Código', color: '#2c5a41', descripcion: 'Código fuente de un lenguaje de programación. Es texto plano.' },
+  datos: { nombre: 'Datos', color: '#275474', descripcion: 'Datos estructurados en texto (tablas, configuraciones, intercambio entre programas).' },
+  documento: { nombre: 'Documento', color: '#7a2020', descripcion: 'Documento con formato, maquetado para leer o imprimir.' },
+  hoja: { nombre: 'Hoja de cálculo', color: '#4a6e28', descripcion: 'Tablas con fórmulas, propias de programas de hoja de cálculo.' },
+  presentacion: { nombre: 'Presentación', color: '#a8591e', descripcion: 'Diapositivas para presentar.' },
+  imagen: { nombre: 'Imagen', color: '#4d2f5a', descripcion: 'Imagen de mapa de bits o vectorial.' },
+  audio: { nombre: 'Audio', color: '#ad8a24', descripcion: 'Sonido o música.' },
+  video: { nombre: 'Vídeo', color: '#243a70', descripcion: 'Vídeo, normalmente con audio.' },
+  comprimido: { nombre: 'Comprimido', color: '#57524b', descripcion: 'Archivo que empaqueta y comprime otros archivos.' },
+  ejecutable: { nombre: 'Ejecutable', color: '#262220', descripcion: 'Programa o instalador. La biblioteca nunca lo ejecuta.' },
+  otro: { nombre: 'Otro', color: '#64492f', descripcion: 'Tipo no reconocido por la biblioteca.' },
 };
 
 export interface InfoFormato {
@@ -188,7 +188,7 @@ export function resolverTipo(extension: string): TipoResuelto {
   };
 }
 
-export type IdAccion = 'ver' | 'pestana' | 'descargar' | 'copiarRuta' | 'copiarNombre';
+export type IdAccion = 'ver' | 'cine' | 'pestana' | 'descargar' | 'copiarRuta' | 'copiarNombre';
 
 export interface Accion {
   id: IdAccion;
@@ -209,6 +209,7 @@ const ETIQUETA_VISTA: Record<Exclude<VistaPrevia, null>, string> = {
 export function accionesPara(tipo: TipoResuelto): Accion[] {
   const acciones: Accion[] = [];
   if (tipo.vista) acciones.push({ id: 'ver', etiqueta: ETIQUETA_VISTA[tipo.vista], necesitaArchivo: true });
+  if (tipo.vista === 'video') acciones.push({ id: 'cine', etiqueta: 'Proyectar en la sala de cine', necesitaArchivo: true });
   if (tipo.vista === 'pdf' || tipo.vista === 'imagen' || tipo.vista === 'video' || tipo.vista === 'audio') {
     acciones.push({ id: 'pestana', etiqueta: 'Abrir en una pestaña nueva', necesitaArchivo: true });
   }

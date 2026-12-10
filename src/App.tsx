@@ -1,26 +1,25 @@
 import { Canvas } from '@react-three/fiber';
 import { Suspense, useEffect, useState } from 'react';
-import { cargarCatalogo } from './catalogo/cargar';
+import { Cine } from './escena/Cine';
 import { Edificio } from './escena/Edificio';
-import { distribuir } from './escena/distribucion';
-import { huecos as calcularHuecos } from './escena/planos';
 import { Jugador } from './escena/Jugador';
 import { Libros } from './escena/Libros';
 import { Metricas } from './escena/Metricas';
 import { Rotulos } from './escena/Rotulos';
+import { Velas } from './escena/Velas';
 import { useEstado } from './estado';
+import { Cartelera } from './ui/Cartelera';
 import { Ficha } from './ui/Ficha';
 import { Lista } from './ui/Lista';
 import { Portada } from './ui/Portada';
 
+/** Penumbra cálida: muy poca luz general; el resto lo ponen las velas (escena/Velas.tsx). */
 function Luces() {
   return (
     <>
-      <hemisphereLight args={['#fff6e4', '#5a4632', 1.1]} />
-      <ambientLight intensity={0.25} />
-      <directionalLight position={[6, 12, 8]} intensity={1.1} />
-      <pointLight position={[0, 6.5, 2]} intensity={25} distance={22} color="#ffd9a0" />
-      <pointLight position={[0, 3.2, -6]} intensity={12} distance={14} color="#ffd9a0" />
+      {/* Un punto de azul en la luz general hace que la de las velas parezca más cálida. */}
+      <hemisphereLight args={['#4b4a66', '#140d08', 0.7]} />
+      <ambientLight color="#2c2420" intensity={0.6} />
     </>
   );
 }
@@ -29,15 +28,23 @@ function Luces() {
 function Reticula() {
   const vista = useEstado((s) => s.vista);
   const mirando = useEstado((s) => s.mirando);
+  const mirandoPantalla = useEstado((s) => s.mirandoPantalla);
   const catalogo = useEstado((s) => s.catalogo);
+  const cine = useEstado((s) => s.cine);
   if (vista !== 'paseo') return null;
   const el = mirando !== null ? catalogo?.elementos[mirando] : undefined;
+  const pelicula = cine.indice !== null ? catalogo?.elementos[cine.indice] : undefined;
   return (
     <>
-      <div className={`reticula${el ? ' activa' : ''}`} aria-hidden="true" />
+      <div className={`reticula${el || mirandoPantalla ? ' activa' : ''}`} aria-hidden="true" />
       {el && (
         <div className="etiqueta-libro" role="status">
           {el.nombre} <span>· clic o E para abrir</span>
+        </div>
+      )}
+      {!el && mirandoPantalla && (
+        <div className="etiqueta-libro" role="status">
+          {pelicula ? pelicula.nombre : 'Pantalla'} <span>· clic o E para {pelicula ? 'el mando' : 'elegir vídeo'}{pelicula ? ' · P pausa' : ''}</span>
         </div>
       )}
     </>
@@ -50,13 +57,12 @@ export function App() {
   const vista = useEstado((s) => s.vista);
   const seleccionado = useEstado((s) => s.seleccionado);
   const metricasVisibles = useEstado((s) => s.metricasVisibles);
+  const cartelera = useEstado((s) => s.cartelera);
 
   useEffect(() => {
-    cargarCatalogo()
-      .then(({ catalogo, origen, aviso }) => {
-        const huecos = calcularHuecos();
-        useEstado.setState({ catalogo, origen, aviso, huecos, distribucion: distribuir(catalogo, huecos) });
-      })
+    useEstado
+      .getState()
+      .recargar()
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
 
@@ -66,7 +72,7 @@ export function App() {
       if (e.code === 'F3') {
         e.preventDefault();
         useEstado.setState((s) => ({ metricasVisibles: !s.metricasVisibles }));
-      } else if (e.code === 'KeyL' && !escribiendo && useEstado.getState().seleccionado === null) {
+      } else if (e.code === 'KeyL' && !escribiendo && useEstado.getState().seleccionado === null && !useEstado.getState().cartelera) {
         const s = useEstado.getState();
         if (document.pointerLockElement) document.exitPointerLock();
         useEstado.setState({ vista: s.vista === 'lista' ? 'portada' : 'lista' });
@@ -88,21 +94,25 @@ export function App() {
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         aria-label="Biblioteca en 3D"
       >
-        <color attach="background" args={['#1b1510']} />
+        <color attach="background" args={['#0b0705']} />
+        <fogExp2 attach="fog" args={['#0b0705', 0.028]} />
         <Suspense fallback={null}>
           <Luces />
           <Edificio />
           <Libros />
           <Rotulos />
+          <Velas />
+          <Cine />
           <Jugador />
           <Metricas />
         </Suspense>
       </Canvas>
       <Reticula />
       <pre id="metricas" className="metricas" hidden={!metricasVisibles} aria-hidden="true" />
-      {vista === 'portada' && seleccionado === null && <Portada />}
+      {vista === 'portada' && seleccionado === null && !cartelera && <Portada />}
       {vista === 'lista' && <Lista />}
       {seleccionado !== null && <Ficha />}
+      {cartelera && seleccionado === null && <Cartelera />}
     </>
   );
 }

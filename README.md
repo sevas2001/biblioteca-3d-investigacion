@@ -13,25 +13,25 @@ La investigación previa está en la rama `investigacion/fuentes-pendientes` (PR
 
 ```powershell
 npm install
-npm run catalogo -- "C:\ruta\a\una\carpeta" "C:\otra\carpeta"
 npm run dev
 ```
 
-Abre <http://localhost:5180>. Sin catálogo propio se muestra uno de ejemplo con 745 archivos inventados (se fuerza con `?ejemplo`).
+Abre <http://localhost:5180>. En la portada, en **Tus carpetas**, pulsa **Añadir carpeta…** (o pega la ruta) para elegir las carpetas cuyos archivos serán los libros. Sin carpetas se muestra un catálogo de ejemplo con 745 archivos inventados (se fuerza con `?ejemplo`); en ese modo no hay contenido que abrir.
 
 - **Entrar**: captura el ratón. `W A S D` o flechas para andar, `Mayús` correr, `Espacio` saltar, ratón para mirar.
 - **Abrir un libro**: apúntalo con la retícula (se ilumina y sale su nombre) y haz clic o pulsa `E`.
+- **Sala de cine**: tras el arco de la pared derecha de la planta baja. Apunta a la pantalla y pulsa `E` para elegir uno de los vídeos de tus carpetas. Paseando: `P` pausa, `,` y `.` saltan 10 s, `M` silencia. También se puede proyectar desde la ficha de un vídeo.
 - **Esc** suelta el ratón; **L** abre la lista (búsqueda y filtros, sin 3D); **F3** muestra las métricas (fps, draw calls, triángulos).
 - Parámetros de la URL: `?metricas` (panel abierto al empezar), `?escalera=peldanos` o `?escalera=rampa` (colisión de la escalera; por defecto rampa).
 
 ### El catálogo
 
-`npm run catalogo -- <carpeta> [<carpeta>...] [--max 5000] [--ocultos] [--salida ruta.json]`
+Las carpetas elegidas se guardan en `biblioteca.config.json` y el catálogo en `catalogo/catalogo.json`. **Ninguno de los dos se sube a git** porque contienen tus rutas. El catálogo se regenera al arrancar el servidor, al añadir o quitar una carpeta y con el botón **Actualizar**.
+
+También desde la terminal: `npm run catalogo` (regenera con las carpetas guardadas) o `npm run catalogo -- <carpeta> [<carpeta>...] [--max 5000]` (sustituye las carpetas).
 
 - Solo lee metadatos (nombre, tamaño, fechas). No abre el contenido.
-- No sigue enlaces simbólicos. Ignora archivos ocultos (salvo `--ocultos`), `node_modules`, `.git`, `__pycache__`, entornos virtuales, `desktop.ini` y `Thumbs.db`.
-- Escribe `catalogo/catalogo.json`, que **no se sube a git** porque contiene tus rutas.
-- Para actualizar la biblioteca, vuelve a ejecutarlo y recarga la página.
+- No sigue enlaces simbólicos. Ignora archivos ocultos, `node_modules`, `.git`, `__pycache__`, entornos virtuales, `desktop.ini` y `Thumbs.db`.
 
 El formato del catálogo está en [src/catalogo/esquema.ts](src/catalogo/esquema.ts). Está pensado para que más adelante entren películas de Jellyfin como otra fuente.
 
@@ -56,8 +56,9 @@ El servidor local (`npm run dev` o `npm run preview`) solo escucha en `localhost
 scripts/            generador del catálogo (Node) y del catálogo de ejemplo
 servidor/           plugin de Vite que sirve el catálogo y los archivos
 src/catalogo/       esquema del catálogo, tipos de archivo, carga
-src/escena/         planos del edificio, reparto de libros, componentes 3D
-src/ui/             portada, ficha y lista accesible
+src/escena/         planos del edificio, texturas, reparto de libros, componentes 3D
+src/cine/           el proyector (<video> oculto)
+src/ui/             portada, carpetas, ficha, cartelera y lista accesible
 docs/DECISIONES.md  decisiones tomadas y lo que falta comprobar
 ```
 

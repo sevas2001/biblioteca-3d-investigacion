@@ -4,15 +4,16 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-// @ts-expect-error módulo JS sin tipos
-import { construirCatalogo } from '../scripts/catalogo-lib.mjs';
+import { construirCatalogo, leerConfig } from '../scripts/catalogo-lib.mjs';
 import { pluginArchivos } from './pluginArchivos';
 
 let dir: string;
 let carpeta: string;
 let servidor: http.Server;
 let base: string;
-let catalogo: { elementos: { id: string; nombre: string; rutaRelativa: string }[] };
+let catalogo: Awaited<ReturnType<typeof construirCatalogo>>;
+let proyecto: string;
+let elegida: string | null = null;
 
 beforeAll(async () => {
   dir = mkdtempSync(path.join(os.tmpdir(), 'biblioteca-test-'));
@@ -29,14 +30,16 @@ beforeAll(async () => {
     /* en Windows sin permisos no se pueden crear enlaces; se omite */
   }
   catalogo = await construirCatalogo([carpeta]);
-  const rutaCat = path.join(dir, 'catalogo.json');
+  proyecto = path.join(dir, 'proyecto');
+  mkdirSync(path.join(proyecto, 'catalogo'), { recursive: true });
+  const rutaCat = path.join(proyecto, 'catalogo', 'catalogo.json');
   // Elemento manipulado a mano que intenta salir de la raíz.
   const manipulado = { ...catalogo.elementos[0], id: 'ffffffffffffffff', rutaRelativa: '../secreto.txt', nombre: 'secreto.txt' };
   writeFileSync(rutaCat, JSON.stringify({ ...catalogo, elementos: [...catalogo.elementos, manipulado] }));
 
-  const plugin = pluginArchivos(rutaCat);
+  const plugin = pluginArchivos(proyecto, { regenerarAlArrancar: false, selector: async () => elegida });
   const pila: ((req: http.IncomingMessage, res: http.ServerResponse, next: () => void) => void)[] = [];
-  (plugin.configureServer as (s: unknown) => void)({ middlewares: { use: (f: (typeof pila)[number]) => pila.push(f) } });
+  (plugin.configureServer as (s: unknown) => void)({ middlewares: { use: (f: (typeof pila)[number]) => pila.push(f) }, config: { logger: { info() {} } } });
   servidor = http.createServer((req, res) =>
     pila[0](req, res, () => {
       res.statusCode = 404;
@@ -65,9 +68,11 @@ describe('generador del catálogo', () => {
 
 describe('servidor local', () => {
   it('sin catálogo responde 200 con sinCatalogo', async () => {
-    const otro = pluginArchivos(path.join(dir, 'no-existe.json'));
+    const vacio = path.join(dir, 'vacio');
+    mkdirSync(vacio);
+    const otro = pluginArchivos(vacio, { regenerarAlArrancar: false });
     const pila2: ((req: http.IncomingMessage, res: http.ServerResponse, next: () => void) => void)[] = [];
-    (otro.configureServer as (s: unknown) => void)({ middlewares: { use: (f: (typeof pila2)[number]) => pila2.push(f) } });
+    (otro.configureServer as (s: unknown) => void)({ middlewares: { use: (f: (typeof pila2)[number]) => pila2.push(f) }, config: { logger: { info() {} } } });
     const s2 = http.createServer((req, res) => pila2[0](req, res, () => res.end()));
     await new Promise<void>((r) => s2.listen(0, '127.0.0.1', r));
     const r = await fetch(`http://127.0.0.1:${(s2.address() as AddressInfo).port}/api/catalogo`);
@@ -99,7 +104,60 @@ describe('servidor local', () => {
     expect((await fetch(`${base}/api/archivo/0000000000000000`)).status).toBe(404);
     expect((await fetch(`${base}/api/archivo/..%2F..%2Fsecreto.txt`)).status).toBe(404);
   });
-  it('solo acepta GET y HEAD', async () => {
-    expect((await fetch(`${base}/api/catalogo`, { method: 'POST' })).status).toBe(405);
+  it('rechaza métodos raros y cambios que no vienen de la propia página', async () => {
+    expect((await fetch(`${base}/api/catalogo`, { method: 'DELETE' })).status).toBe(405);
+    const cuerpo = JSON.stringify({ ruta: carpeta });
+    // Sin Origin, con Origin ajeno y con otro tipo de contenido.
+    expect((await fetch(`${base}/api/carpetas`, { method: 'POST', body: cuerpo, headers: { 'Content-Type': 'application/json' } })).status).toBe(403);
+    expect((await fetch(`${base}/api/carpetas`, { method: 'POST', body: cuerpo, headers: { 'Content-Type': 'application/json', Origin: 'http://otra.example' } })).status).toBe(403);
+    expect((await fetch(`${base}/api/carpetas`, { method: 'POST', body: cuerpo, headers: { 'Content-Type': 'text/plain', Origin: base } })).status).toBe(403);
+  });
+});
+
+describe('carpetas configurables', () => {
+  const post = (ruta: string, cuerpo: unknown = {}) =>
+    fetch(`${base}${ruta}`, { method: 'POST', body: JSON.stringify(cuerpo), headers: { 'Content-Type': 'application/json', Origin: base } });
+
+  it('rechaza rutas que no valen', async () => {
+    expect((await post('/api/carpetas', { ruta: path.join(dir, 'no-existe') })).status).toBe(400);
+    expect((await post('/api/carpetas', { ruta: path.join(carpeta, 'hola.txt') })).status).toBe(400);
+    expect((await post('/api/carpetas', { ruta: path.parse(dir).root })).status).toBe(400);
+    expect((await post('/api/carpetas', { ruta: 'relativa/sin/disco' })).status).toBe(400);
+    expect((await post('/api/carpetas', {})).status).toBe(400);
+  });
+  it('añade una carpeta, regenera el catálogo y sirve sus archivos', async () => {
+    const r = await post('/api/carpetas', { ruta: carpeta });
+    expect(r.status).toBe(200);
+    expect((await r.json()).archivos).toBe(2);
+    expect((await leerConfig(proyecto)).carpetas).toEqual([carpeta]);
+    // Añadirla otra vez no la duplica.
+    await post('/api/carpetas', { ruta: carpeta });
+    expect((await leerConfig(proyecto)).carpetas.length).toBe(1);
+    const cat = await (await fetch(`${base}/api/catalogo`)).json();
+    expect(cat.elementos.length).toBe(2);
+    // El elemento manipulado ya no existe: el catálogo se ha regenerado desde disco.
+    expect((await fetch(`${base}/api/archivo/ffffffffffffffff`)).status).toBe(404);
+    const e = cat.elementos.find((x: { nombre: string }) => x.nombre === 'hola.txt');
+    expect(await (await fetch(`${base}/api/archivo/${e.id}`)).text()).toBe('hola mundo');
+    expect((await (await fetch(`${base}/api/carpetas`)).json()).carpetas).toEqual([carpeta]);
+  });
+  it('actualizar ve los archivos nuevos', async () => {
+    writeFileSync(path.join(carpeta, 'nuevo.md'), '# nuevo');
+    expect((await (await post('/api/catalogo/actualizar')).json()).archivos).toBe(3);
+  });
+  it('el selector añade la carpeta elegida y respeta la cancelación', async () => {
+    elegida = null;
+    expect(await (await post('/api/carpetas/elegir')).json()).toEqual({ cancelado: true });
+    const otra = path.join(dir, 'otra');
+    mkdirSync(otra);
+    writeFileSync(path.join(otra, 'x.txt'), 'x');
+    elegida = otra;
+    expect((await (await post('/api/carpetas/elegir')).json()).archivos).toBe(4);
+  });
+  it('quitar todas las carpetas borra el catálogo', async () => {
+    await post('/api/carpetas/quitar', { ruta: carpeta });
+    const r = await (await post('/api/carpetas/quitar', { ruta: path.join(dir, 'otra') })).json();
+    expect(r.archivos).toBe(0);
+    expect(await (await fetch(`${base}/api/catalogo`)).json()).toEqual({ sinCatalogo: true });
   });
 });

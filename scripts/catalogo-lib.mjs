@@ -111,3 +111,56 @@ export async function construirCatalogo(raices, opciones = {}) {
   if (recortado) avisar(`Se alcanzó el máximo de ${maximo} archivos; el resto no entra en el catálogo (usa --max para cambiarlo).`);
   return { version: VERSION_CATALOGO, generado: new Date().toISOString(), fuentes, elementos };
 }
+
+// ---------------------------------------------------------------------------
+// Configuración local: qué carpetas forman la biblioteca.
+// Vive en biblioteca.config.json (no se sube a git: contiene rutas privadas).
+// ---------------------------------------------------------------------------
+
+export const NOMBRE_CONFIG = 'biblioteca.config.json';
+
+export async function leerConfig(raizProyecto) {
+  try {
+    const dato = JSON.parse(await fs.readFile(path.join(raizProyecto, NOMBRE_CONFIG), 'utf8'));
+    const carpetas = Array.isArray(dato.carpetas) ? dato.carpetas.filter((c) => typeof c === 'string' && c.trim()) : [];
+    return { carpetas, maximo: Number.isFinite(dato.maximo) && dato.maximo > 0 ? dato.maximo : 5000 };
+  } catch {
+    return { carpetas: [], maximo: 5000 };
+  }
+}
+
+export async function guardarConfig(raizProyecto, config) {
+  const limpio = { carpetas: [...new Set(config.carpetas.map((c) => path.resolve(c)))], maximo: config.maximo ?? 5000 };
+  await fs.writeFile(path.join(raizProyecto, NOMBRE_CONFIG), JSON.stringify(limpio, null, 2) + '\n', 'utf8');
+  return limpio;
+}
+
+/** Devuelve un motivo si la ruta no vale como carpeta de la biblioteca, o null si vale. */
+export async function motivoRechazo(ruta) {
+  if (typeof ruta !== 'string' || !ruta.trim()) return 'Falta la ruta.';
+  if (!path.isAbsolute(ruta.trim())) return 'La ruta debe ser completa (por ejemplo C:\\Users\\tu-nombre\\Documents\\Apuntes).';
+  const abs = path.resolve(ruta.trim());
+  if (path.parse(abs).root === abs) return 'No se puede añadir un disco entero; elige una carpeta concreta.';
+  const st = await fs.stat(abs).catch(() => null);
+  if (!st) return 'Esa carpeta no existe.';
+  if (!st.isDirectory()) return 'Eso es un archivo, no una carpeta.';
+  return null;
+}
+
+/**
+ * Regenera catalogo/catalogo.json a partir de la configuración.
+ * Sin carpetas configuradas borra el catálogo (la biblioteca vuelve al de ejemplo).
+ */
+export async function regenerarDesdeConfig(raizProyecto, avisar = () => {}) {
+  const config = await leerConfig(raizProyecto);
+  const salida = path.join(raizProyecto, 'catalogo', 'catalogo.json');
+  if (!config.carpetas.length) {
+    await fs.rm(salida, { force: true });
+    return { carpetas: [], archivos: 0, avisos: [] };
+  }
+  const avisos = [];
+  const catalogo = await construirCatalogo(config.carpetas, { maximo: config.maximo, avisar: (m) => (avisos.push(m), avisar(m)) });
+  await fs.mkdir(path.dirname(salida), { recursive: true });
+  await fs.writeFile(salida, JSON.stringify(catalogo), 'utf8');
+  return { carpetas: config.carpetas, archivos: catalogo.elementos.length, avisos };
+}
