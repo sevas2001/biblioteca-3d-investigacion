@@ -141,3 +141,14 @@ Pediste (por voz) el sonido, el farol detallado y las mejoras gráficas, y diste
 - **Cómo suena de verdad:** el panel de pruebas no tiene altavoces; solo se comprobó que cada sonido se lanza cuando toca. Puede que haya que ajustar volúmenes o timbres a tu gusto.
 - Fps reales en tu gráfica con la calidad alta.
 - Captura del ratón, como en las tandas anteriores.
+
+---
+
+# Cuarta tanda (2026-12-10): estatuas y ánforas
+
+- **Modelos CC0 de Poly Haven** (6 modelos, unos 7 MB, en `public/modelos/`): dos estatuas a los pies de la escalera, cuatro bustos de mármol (dos abajo entre las columnas y dos en la entreplanta), dos cabezas de caballo, una vasija de cerámica y un jarrón de latón sobre las mesas, y dos vasijas en el suelo. Todos sobre pedestales de mármol hechos por código, y con colisión.
+- **Ánforas hechas por código** (13, con asas y decoración pintada): Poly Haven no tiene ningún ánfora, así que no se descargaron. Están a los lados de la escalera y en los rincones.
+- **Decisiones:** los modelos usan el mismo material mate que el resto (se quitaron sus mapas de brillo) y no proyectan sombra, porque son las mallas más densas y la sombra del farol obligaría a dibujarlas seis veces más.
+- **Comprobado:** se cargan sin errores, se ven en capturas, no se pueden atravesar; `npm run build` y `npm test` (27) correctos. En calidad alta la escena pasa a unos 410.000 triángulos.
+- **Sin comprobar:** fps en tu gráfica con los modelos (en el panel de pruebas no bajaron).
+- **Nota:** la estatua descargada es de estilo gótico, no griego ni egipcio; era la única figura completa disponible con licencia CC0 en esa fuente.

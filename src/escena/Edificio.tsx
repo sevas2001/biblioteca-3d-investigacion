@@ -22,6 +22,7 @@ import { ALTA } from '../calidad';
 import { useEstado } from '../estado';
 import { geometriaDeCajas, unirGeometrias, uvEnMetros } from './geometria';
 import {
+  adornos,
   barandillas,
   type Caja,
   cierresEscalera,
@@ -117,6 +118,7 @@ function useGeometriasVisibles(): [Material, BufferGeometry][] {
       ...mobiliarioCine().visual,
       ...piezasMesas().visual,
       ...iluminacion().bronce,
+      ...adornos().pedestales,
     ];
     const agrupadas = new Map<Material, Caja[]>();
     for (const c of cajas) {
@@ -155,6 +157,7 @@ function geometriaColision(modo: ModoEscalera): BufferGeometry {
     ...mobiliarioCine().colision,
     ...piezasMesas().colision,
     ...iluminacion().colision,
+    ...adornos().colision,
   ]);
 }
 

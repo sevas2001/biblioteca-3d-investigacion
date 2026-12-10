@@ -71,7 +71,7 @@ three.js 0.187 con WebGLRenderer, react-three-fiber 9, drei 10 y BVHEcctrl 0.0.1
 
 ## Recursos de terceros
 
-Las texturas de `public/texturas/` son de Poly Haven (CC0); el detalle está en [public/texturas/LICENCIA.md](public/texturas/LICENCIA.md). El resto de texturas y todos los sonidos se generan por código.
+Las texturas de `public/texturas/` y los modelos de `public/modelos/` (estatuas, bustos y vasijas) son de Poly Haven (CC0); el detalle está en [public/texturas/LICENCIA.md](public/texturas/LICENCIA.md) y [public/modelos/LICENCIA.md](public/modelos/LICENCIA.md). El resto de texturas y todos los sonidos se generan por código.
 
 ## Licencia
 

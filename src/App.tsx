@@ -1,5 +1,6 @@
 import { Canvas } from '@react-three/fiber';
 import { Suspense, useEffect, useState } from 'react';
+import { Adornos } from './escena/Adornos';
 import { Cine } from './escena/Cine';
 import { Edificio } from './escena/Edificio';
 import { Efectos, Polvo } from './escena/Efectos';
@@ -116,6 +117,9 @@ export function App() {
           <Libros />
           <Rotulos />
           <Velas />
+          <Suspense fallback={null}>
+            <Adornos />
+          </Suspense>
           <Cine />
           <Jugador />
           <Mano />

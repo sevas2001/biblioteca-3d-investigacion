@@ -493,3 +493,52 @@ export function pantallaEnEspera(): CanvasTexture {
   t.colorSpace = SRGBColorSpace;
   return t;
 }
+
+/** Terracota de ánfora: barro rojizo con franjas oscuras y una greca. u = contorno, v = altura. */
+export function terracota(): CanvasTexture {
+  const W = 512;
+  const H = 256;
+  const [c, ctx] = lienzo(W, H);
+  const r = azar(311);
+  ctx.fillStyle = '#9c5a36';
+  ctx.fillRect(0, 0, W, H);
+  grano(ctx, r, W, H, 2600, 0.12, 3);
+  const oscuro = '#2a1710';
+  // El canvas tiene la v invertida: y = 0 es la boca.
+  const franja = (y: number, h: number) => {
+    ctx.fillStyle = oscuro;
+    ctx.fillRect(0, y, W, h);
+  };
+  franja(0, 14);
+  franja(52, 5);
+  franja(96, 5);
+  franja(150, 4);
+  franja(232, 24);
+  // Greca entre las dos franjas del hombro.
+  ctx.strokeStyle = oscuro;
+  ctx.lineWidth = 3;
+  const paso = W / 16;
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const x = i * paso;
+    ctx.moveTo(x, 90);
+    ctx.lineTo(x, 64);
+    ctx.lineTo(x + paso * 0.7, 64);
+    ctx.lineTo(x + paso * 0.7, 82);
+    ctx.lineTo(x + paso * 0.35, 82);
+    ctx.lineTo(x + paso * 0.35, 73);
+  }
+  ctx.stroke();
+  // Lengüetas en la panza.
+  for (let i = 0; i < 24; i++) {
+    ctx.fillStyle = i % 2 ? oscuro : '#6e3a22';
+    ctx.beginPath();
+    ctx.ellipse((i + 0.5) * (W / 24), 162, W / 70, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  grano(ctx, r, W, H, 900, 0.08, 4);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}

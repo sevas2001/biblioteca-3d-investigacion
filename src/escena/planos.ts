@@ -432,3 +432,87 @@ export function rollos(): { pos: [number, number, number]; largo: number; radio:
   });
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Adornos: estatuas, bustos y vasijas (modelos de public/modelos) y ánforas.
+
+export type Modelo = 'gothic_statue' | 'marble_bust_01' | 'horse_head' | 'antique_ceramic_vase_01' | 'brass_vase_01' | 'ceramic_pot';
+
+export interface Pieza {
+  modelo: Modelo;
+  /** Posición de la base. */
+  pos: [number, number, number];
+  rotY: number;
+  /** Altura a la que se escala (m). Sin indicar, tamaño original. */
+  alto?: number;
+}
+
+export interface Anfora {
+  pos: [number, number, number];
+  rotY: number;
+  alto: number;
+}
+
+export function adornos(): { piezas: Pieza[]; anforas: Anfora[]; pedestales: Caja[]; colision: Caja[] } {
+  const piezas: Pieza[] = [];
+  const pedestales: Caja[] = [];
+  const colision: Caja[] = [];
+  /** Pedestal de mármol (zócalo, fuste y cornisa) con una pieza encima. */
+  const sobrePedestal = (modelo: Modelo, x: number, z: number, rotY: number, altoPedestal: number, lado: number, alto?: number) => {
+    pedestales.push(
+      { centro: [x, 0.06, z], tamano: [lado + 0.16, 0.12, lado + 0.16], material: 'peldano' },
+      { centro: [x, altoPedestal / 2, z], tamano: [lado, altoPedestal - 0.2, lado], material: 'peldano' },
+      { centro: [x, altoPedestal - 0.05, z], tamano: [lado + 0.12, 0.1, lado + 0.12], material: 'peldano' },
+    );
+    piezas.push({ modelo, pos: [x, altoPedestal, z], rotY, alto });
+    colision.push({ centro: [x, 1.2, z], tamano: [lado + 0.16, 2.4, lado + 0.16], material: 'peldano' });
+  };
+  // Dos estatuas guardan el arranque de la escalera, mirando a quien entra.
+  sobrePedestal('gothic_statue', -3.4, 4.3, 0, 0.5, 0.95);
+  sobrePedestal('gothic_statue', 3.4, 4.3, 0, 0.5, 0.95);
+  // Bustos entre las columnas grandes, mirando al pasillo central.
+  sobrePedestal('marble_bust_01', -5.5, 4.1, Math.PI / 2, 1.2, 0.46, 0.72);
+  sobrePedestal('marble_bust_01', 5.5, 4.1, -Math.PI / 2, 1.2, 0.46, 0.72);
+  // Cabezas de caballo en los laterales.
+  sobrePedestal('horse_head', -8.6, 1.2, Math.PI / 2, 1.1, 0.46, 0.62);
+  sobrePedestal('horse_head', 8.6, 6.6, -Math.PI / 2, 1.1, 0.46, 0.62);
+  // Bustos en la entreplanta, junto a la barandilla.
+  const ye = MEDIDAS.alturaEntreplanta;
+  for (const x of [-4.6, 4.6]) {
+    pedestales.push({ centro: [x, ye + 0.5, -3.1], tamano: [0.46, 1, 0.46], material: 'peldano' }, { centro: [x, ye + 1.03, -3.1], tamano: [0.58, 0.08, 0.58], material: 'peldano' });
+    piezas.push({ modelo: 'marble_bust_01', pos: [x, ye + 1.07, -3.1], rotY: Math.PI, alto: 0.72 });
+    colision.push({ centro: [x, ye + 1, -3.1], tamano: [0.6, 2, 0.6], material: 'peldano' });
+  }
+  // Vasijas sobre las mesas de lectura y en el suelo.
+  const [m1, m2] = mesas();
+  piezas.push(
+    { modelo: 'antique_ceramic_vase_01', pos: [m1.x + 0.1, m1.alto, m1.z + 0.95], rotY: 0.6 },
+    { modelo: 'brass_vase_01', pos: [m2.x - 0.1, m2.alto, m2.z - 0.95], rotY: 1.9, alto: 0.5 },
+    { modelo: 'ceramic_pot', pos: [2.15, 0, 2.15], rotY: 0.4 },
+    { modelo: 'ceramic_pot', pos: [-10.7, 0, -1.2], rotY: 2.1 },
+  );
+  colision.push({ centro: [2.15, 0.3, 2.15], tamano: [0.6, 0.6, 0.6], material: 'peldano' }, { centro: [-10.7, 0.3, -1.2], tamano: [0.6, 0.6, 0.6], material: 'peldano' });
+  // Ánforas: en fila a los lados de la escalera y en los rincones.
+  const anforas: Anfora[] = [];
+  const grupo = (lista: [number, number, number][]) => {
+    for (const [x, z, alto] of lista) anforas.push({ pos: [x, 0, z], rotY: (x * 7.3 + z * 3.1) % (Math.PI * 2), alto });
+  };
+  grupo([
+    [-1.75, 1.3, 1.05],
+    [-1.8, 0.55, 0.9],
+    [-1.7, -0.2, 1.1],
+    [-2.25, 0.9, 0.75],
+    [1.75, 0.9, 1.1],
+    [1.8, 0.1, 0.95],
+    [1.72, -0.7, 1.05],
+    [-11.25, -9.25, 1.15],
+    [11.25, -9.25, 1.15],
+    [-11.2, 9.25, 1.1],
+    [11.2, 9.25, 1.1],
+    [10.9, -1.3, 1],
+    [10.5, -0.95, 0.8],
+  ]);
+  for (const lado of [-1, 1]) colision.push({ centro: [lado * 1.85, 0.5, 0.3], tamano: [0.75, 1, 2.6], material: 'peldano' });
+  for (const a of anforas.slice(7)) colision.push({ centro: [a.pos[0], 0.5, a.pos[2]], tamano: [0.5, 1, 0.5], material: 'peldano' });
+  return { piezas, anforas, pedestales, colision };
+}
