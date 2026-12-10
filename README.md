@@ -33,6 +33,8 @@ Abre <http://localhost:5180>. En la portada, en **Tus carpetas**, pulsa **Añadi
 
 Las carpetas elegidas se guardan en `biblioteca.config.json` y el catálogo en `catalogo/catalogo.json`. **Ninguno de los dos se sube a git** porque contienen tus rutas. El catálogo se regenera al arrancar el servidor, al añadir o quitar una carpeta, con el botón **Actualizar** y **solo, cuando añades, cambias o borras archivos en esas carpetas**: el servidor las vigila y la página abierta se pone al día en un par de segundos, sin recargar (sale un aviso arriba a la derecha).
 
+**Vídeos nuevos.** Cuando llega un vídeo a una de tus carpetas (una descarga, una grabación de pantalla), aparece como libro y sale un aviso con el botón **Proyectar en el cine**; paseando, la tecla `V` hace lo mismo. En la cartelera del cine sale el primero, marcado «Nuevo». El aviso espera a que el archivo deje de crecer, y las descargas a medias (`.crdownload`, `.part`…) no se cuentan. Para que valga con lo que descargas, añade tu carpeta de Descargas marcando **coger solo los vídeos**: así no se llenan las estanterías con todo lo demás.
+
 Los libros que cambias de estante a mano se guardan en `biblioteca.colocacion.json`, que tampoco se sube.
 
 También desde la terminal: `npm run catalogo` (regenera con las carpetas guardadas) o `npm run catalogo -- <carpeta> [<carpeta>...] [--max 5000]` (sustituye las carpetas).

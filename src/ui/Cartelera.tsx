@@ -21,7 +21,16 @@ export function Cartelera() {
   const [texto, setTexto] = useState('');
   const [tiempo, setTiempo] = useState(0);
   const dialogo = useRef<HTMLDivElement>(null);
-  const videos = useMemo(videosDelCatalogo, [catalogo]);
+  const nuevos = useEstado((s) => s.videosNuevos);
+  // Los vídeos que acaban de llegar van los primeros, el más reciente arriba.
+  const videos = useMemo(() => {
+    const todos = videosDelCatalogo();
+    const puesto = (i: number) => {
+      const p = nuevos.indexOf(catalogo?.elementos[i].id ?? '');
+      return p < 0 ? Infinity : p;
+    };
+    return todos.sort((a, b) => puesto(a) - puesto(b) || a - b);
+  }, [catalogo, nuevos]);
   const cerrar = () => useEstado.setState({ cartelera: false });
 
   useEffect(() => {
@@ -115,7 +124,10 @@ export function Cartelera() {
                         <button className={i === cine.indice ? 'principal' : ''} onClick={() => proyectar(i)}>
                           {i === cine.indice ? 'Volver a empezar' : 'Proyectar'}
                         </button>
-                        <span className="nombre">{e.nombre}</span>
+                        <span className="nombre">
+                          {e.nombre}
+                          {nuevos.includes(e.id) && <span className="etiqueta-nuevo">Nuevo</span>}
+                        </span>
                         <span className="nota">
                           {e.carpeta || '(raíz)'} · {tamanoLegible(e.tamano)}
                         </span>

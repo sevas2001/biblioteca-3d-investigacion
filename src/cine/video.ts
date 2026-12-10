@@ -89,6 +89,14 @@ export function proyectar(indice: number) {
   arrancar(`/api/archivo/${el.id}`);
 }
 
+/** Proyecta el vídeo que acaba de llegar (el del aviso). Debe llamarse desde un clic o una tecla. */
+export function proyectarNuevo() {
+  const s = useEstado.getState();
+  const indice = s.videoNuevo ? (s.catalogo?.elementos.findIndex((e) => e.id === s.videoNuevo!.id) ?? -1) : -1;
+  useEstado.setState({ videoNuevo: undefined });
+  if (indice >= 0) proyectar(indice);
+}
+
 /** Empieza a proyectar una película del servidor Jellyfin conectado. Debe llamarse desde un clic o una tecla. */
 export function proyectarJellyfin(p: Pelicula) {
   cine({ indice: null, jellyfin: { id: p.id, nombre: p.nombre, convertida: false }, estado: 'cargando', error: undefined, duracion: 0 });

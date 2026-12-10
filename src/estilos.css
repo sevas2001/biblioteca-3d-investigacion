@@ -109,3 +109,10 @@ button.mas { margin-top: 1rem; }
 .jellyfin-form { display: grid; gap: 0.55rem; max-width: 420px; }
 .jellyfin-form label { display: grid; gap: 0.2rem; color: var(--suave); font-size: 0.9em; }
 .jellyfin-form .nota, .jellyfin-form .aviso { margin: 0; }
+.aviso-flotante.con-botones { pointer-events: auto; display: flex; align-items: center; gap: 0.6rem; max-width: min(560px, calc(100vw - 28px)); }
+.aviso-flotante.con-botones strong { word-break: break-all; }
+.aviso-flotante .tecla, .aviso-flotante button { white-space: nowrap; }
+.aviso-flotante .tecla { color: var(--oro); }
+.aviso-flotante kbd { color: var(--tinta); }
+.etiqueta-nuevo { display: inline-block; margin-left: 0.5em; padding: 0 0.45em; border-radius: 999px; background: var(--acento); color: #fff; font: 600 0.72em/1.6 system-ui, sans-serif; vertical-align: 0.1em; white-space: nowrap; }
+.solo-videos { display: block; margin: 0.5rem 0 0; color: var(--suave); font-size: 0.9em; }

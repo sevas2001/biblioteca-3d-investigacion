@@ -2,6 +2,8 @@
 
 export interface EstadoCarpetas {
   carpetas: string[];
+  /** Carpetas de las que solo entran los vídeos. */
+  soloVideos?: string[];
   /** Si el servidor puede abrir el selector de carpetas del sistema. */
   selector: boolean;
 }
@@ -30,7 +32,7 @@ async function post(ruta: string, cuerpo: unknown = {}): Promise<ResultadoCambio
   return dato;
 }
 
-export const anadirCarpeta = (ruta: string) => post('/api/carpetas', { ruta });
+export const anadirCarpeta = (ruta: string, soloVideos = false) => post('/api/carpetas', { ruta, soloVideos });
 export const quitarCarpeta = (ruta: string) => post('/api/carpetas/quitar', { ruta });
-export const elegirCarpeta = () => post('/api/carpetas/elegir');
+export const elegirCarpeta = (soloVideos = false) => post('/api/carpetas/elegir', { soloVideos });
 export const actualizarCatalogo = () => post('/api/catalogo/actualizar');

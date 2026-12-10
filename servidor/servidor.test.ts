@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { construirCatalogo, leerConfig } from '../scripts/catalogo-lib.mjs';
+import { construirCatalogo, DESCARGA_A_MEDIAS, EXTENSIONES_VIDEO, leerConfig } from '../scripts/catalogo-lib.mjs';
+import { resolverTipo } from '../src/catalogo/tiposArchivo';
 import { pluginArchivos } from './pluginArchivos';
 
 let dir: string;
@@ -222,6 +223,50 @@ describe('carpetas configurables', () => {
       await new Promise((ok) => setTimeout(ok, 600));
     }
   }, 15_000);
+  it('un vídeo nuevo se anuncia cuando ya está entero; una descarga a medias, no', async () => {
+    const control = new AbortController();
+    const r = await fetch(`${base}/api/eventos`, { signal: control.signal });
+    const lector = r.body!.getReader();
+    const texto = new TextDecoder();
+    let recibido = '';
+    let lectura: ReturnType<typeof lector.read> | null = null;
+    const hasta = async (patron: RegExp, ms: number) => {
+      const fin = Date.now() + ms;
+      while (!patron.test(recibido) && Date.now() < fin) {
+        lectura ??= lector.read();
+        const trozo = await Promise.race([lectura, new Promise<null>((ok) => setTimeout(() => ok(null), fin - Date.now()))]);
+        if (!trozo) break;
+        lectura = null;
+        if (trozo.done) break;
+        recibido += texto.decode(trozo.value, { stream: true });
+      }
+      return patron.test(recibido);
+    };
+    const aMedias = path.join(carpeta, 'peli.mp4.crdownload');
+    const peli = path.join(carpeta, 'peli.mp4');
+    try {
+      expect(await hasta(/conectado/, 2000)).toBe(true);
+      // Mientras el navegador descarga, el archivo tiene otra extensión: ni entra en el catálogo ni se anuncia.
+      writeFileSync(aMedias, 'medio');
+      expect(await hasta(/event: (catalogo|video)/, 800)).toBe(false);
+      // Al terminar, el navegador le pone su nombre: entra como libro y, cuando deja de crecer, se anuncia.
+      renameSync(aMedias, peli);
+      expect(await hasta(/event: catalogo\ndata: \{"archivos":4\}/, 5000)).toBe(true);
+      expect(await hasta(/event: video\ndata: (.*)\n/, 5000)).toBe(true);
+      const aviso = JSON.parse(/event: video\ndata: (.*)\n/.exec(recibido)![1]) as { videos: { id: string; nombre: string }[] };
+      expect(aviso.videos.map((v) => v.nombre)).toEqual(['peli.mp4']);
+      // El id sirve para pedirlo tal cual.
+      expect(await (await fetch(`${base}/api/archivo/${aviso.videos[0].id}`)).text()).toBe('medio');
+      // Se anuncia una sola vez.
+      recibido = '';
+      expect(await hasta(/event: video/, 700)).toBe(false);
+    } finally {
+      control.abort();
+      rmSync(aMedias, { force: true });
+      rmSync(peli, { force: true });
+      await new Promise((ok) => setTimeout(ok, 600));
+    }
+  }, 20_000);
   it('el selector añade la carpeta elegida y respeta la cancelación', async () => {
     elegida = null;
     expect(await (await post('/api/carpetas/elegir')).json()).toEqual({ cancelado: true });
@@ -236,5 +281,26 @@ describe('carpetas configurables', () => {
     const r = await (await post('/api/carpetas/quitar', { ruta: path.join(dir, 'otra') })).json();
     expect(r.archivos).toBe(0);
     expect(await (await fetch(`${base}/api/catalogo`)).json()).toEqual({ sinCatalogo: true });
+  });
+  it('de una carpeta «solo vídeos» entran solo los vídeos', async () => {
+    const descargas = path.join(dir, 'descargas');
+    mkdirSync(path.join(descargas, 'sub'), { recursive: true });
+    for (const n of ['instalador.exe', 'apuntes.pdf', 'corto.mp4', 'sub/largo.MKV', 'a-medias.mp4.crdownload', 'otro.webm.part']) writeFileSync(path.join(descargas, n), 'x');
+    const r = (await (await post('/api/carpetas', { ruta: descargas, soloVideos: true })).json()) as { archivos: number };
+    expect(r.archivos).toBe(2);
+    expect((await (await fetch(`${base}/api/carpetas`)).json()).soloVideos).toEqual([descargas]);
+    const cat = (await (await fetch(`${base}/api/catalogo`)).json()) as { elementos: { rutaRelativa: string }[] };
+    expect(cat.elementos.map((e) => e.rutaRelativa).sort()).toEqual(['corto.mp4', 'sub/largo.MKV']);
+    // Volver a añadirla sin la marca la deja entera (sin las descargas a medias).
+    expect(((await (await post('/api/carpetas', { ruta: descargas })).json()) as { archivos: number }).archivos).toBe(4);
+    expect((await leerConfig(proyecto)).soloVideos).toEqual([]);
+    // Al quitarla no queda rastro de la marca.
+    await post('/api/carpetas', { ruta: descargas, soloVideos: true });
+    await post('/api/carpetas/quitar', { ruta: descargas });
+    expect(await leerConfig(proyecto)).toMatchObject({ carpetas: [], soloVideos: [] });
+  });
+  it('los vídeos del servidor son los mismos que la sala de cine sabe proyectar', () => {
+    for (const e of EXTENSIONES_VIDEO) expect(resolverTipo(e).vista, e).toBe('video');
+    for (const e of ['avi', 'txt', 'pdf', 'mp3', ...DESCARGA_A_MEDIAS]) expect(EXTENSIONES_VIDEO.has(e), e).toBe(false);
   });
 });

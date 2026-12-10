@@ -53,6 +53,10 @@ interface Estado {
   avisoColocar?: string;
   /** Mensaje pasajero: la biblioteca se acaba de actualizar sola. */
   avisoCatalogo?: string;
+  /** Vídeo que acaba de llegar a una carpeta (una descarga, una grabación): se ofrece proyectarlo. */
+  videoNuevo?: { id: string; nombre: string };
+  /** Ids de los vídeos llegados en esta sesión, el más reciente primero (la cartelera los pone arriba). */
+  videosNuevos: string[];
   /** Lleva la vela en la mano al pasear (tecla F). */
   velaEnMano: boolean;
   errorPuntero?: string;
@@ -100,6 +104,7 @@ export const useEstado = create<Estado>()((set, get) => {
   cine: { indice: null, estado: 'vacio', duracion: 0, proporcion: 16 / 9, volumen: 0.8, silencio: false },
   pantalla: null,
   metricasVisibles: new URLSearchParams(location.search).has('metricas'),
+  videosNuevos: [],
   colocacion: {},
   llevando: null,
   apuntado: null,

@@ -5,14 +5,17 @@ import { useEstado } from '../estado';
 /** Panel de la portada para elegir qué carpetas del ordenador forman la biblioteca. */
 export function Carpetas() {
   const recargar = useEstado((s) => s.recargar);
+  const catalogo = useEstado((s) => s.catalogo);
   const [estado, setEstado] = useState<EstadoCarpetas | null | 'cargando'>('cargando');
   const [ruta, setRuta] = useState('');
+  const [soloVideos, setSoloVideos] = useState(false);
   const [ocupado, setOcupado] = useState('');
   const [mensaje, setMensaje] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
 
+  // Se relee con cada catálogo nuevo: las carpetas pueden haber cambiado desde otra ventana.
   useEffect(() => {
     leerCarpetas().then(setEstado);
-  }, []);
+  }, [catalogo]);
 
   async function hacer(etiqueta: string, tarea: () => Promise<ResultadoCambio>) {
     setOcupado(etiqueta);
@@ -25,6 +28,7 @@ export function Carpetas() {
       const avisos = r.avisos?.length ? ` Avisos: ${r.avisos.join(' ')}` : '';
       setMensaje({ tipo: 'ok', texto: r.carpetas?.length ? `Biblioteca actualizada: ${r.archivos} archivos.${avisos}` : 'Sin carpetas: se muestra el catálogo de ejemplo.' });
       setRuta('');
+      setSoloVideos(false);
     } catch (e) {
       setMensaje({ tipo: 'error', texto: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -55,7 +59,10 @@ export function Carpetas() {
         <ul className="lista-carpetas">
           {estado.carpetas.map((c) => (
             <li key={c}>
-              <span className="ruta">{c}</span>
+              <span className="ruta">
+                {c}
+                {estado.soloVideos?.includes(c) && <span className="etiqueta-nuevo">solo vídeos</span>}
+              </span>
               <button onClick={() => hacer('quitar', () => quitarCarpeta(c))} disabled={!!ocupado} aria-label={`Quitar ${c}`}>
                 Quitar
               </button>
@@ -65,7 +72,7 @@ export function Carpetas() {
       )}
       <div className="botones">
         {estado.selector && (
-          <button className={estado.carpetas.length ? '' : 'principal'} onClick={() => hacer('elegir', elegirCarpeta)} disabled={!!ocupado}>
+          <button className={estado.carpetas.length ? '' : 'principal'} onClick={() => hacer('elegir', () => elegirCarpeta(soloVideos))} disabled={!!ocupado}>
             {ocupado === 'elegir' ? 'Elige en la ventana de Windows…' : 'Añadir carpeta…'}
           </button>
         )}
@@ -79,7 +86,7 @@ export function Carpetas() {
         className="pegar-ruta"
         onSubmit={(e) => {
           e.preventDefault();
-          if (ruta.trim()) void hacer('anadir', () => anadirCarpeta(ruta.trim().replace(/^"|"$/g, '')));
+          if (ruta.trim()) void hacer('anadir', () => anadirCarpeta(ruta.trim().replace(/^"|"$/g, ''), soloVideos));
         }}
       >
         <label>
@@ -90,12 +97,15 @@ export function Carpetas() {
           {ocupado === 'anadir' ? 'Añadiendo…' : 'Añadir'}
         </button>
       </form>
+      <label className="solo-videos">
+        <input type="checkbox" checked={soloVideos} onChange={(e) => setSoloVideos(e.target.checked)} /> De la carpeta que añada, coger solo los vídeos (útil para Descargas)
+      </label>
       {mensaje && (
         <p className={mensaje.tipo === 'error' ? 'error' : 'nota'} role={mensaje.tipo === 'error' ? 'alert' : 'status'}>
           {mensaje.texto}
         </p>
       )}
-      <p className="nota">Solo se leen nombres, tamaños y fechas. Nada sale de este ordenador. Si añades, cambias o borras archivos en estas carpetas, la biblioteca se pone al día sola en un par de segundos.</p>
+      <p className="nota">Solo se leen nombres, tamaños y fechas. Nada sale de este ordenador. Si añades, cambias o borras archivos en estas carpetas, la biblioteca se pone al día sola en un par de segundos; si lo que llega es un vídeo, te avisa para proyectarlo.</p>
     </section>
   );
 }

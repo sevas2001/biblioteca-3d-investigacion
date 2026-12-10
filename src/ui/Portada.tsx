@@ -69,6 +69,9 @@ export function Portada() {
             En la ficha, «Cambiar de estante»: llevas el libro en la mano y lo dejas en la balda a la que apuntes · <kbd>Q</kbd> lo devuelve a su sitio
           </li>
           <li>
+            <kbd>V</kbd>: proyectar en el cine el vídeo que acaba de llegar (cuando sale el aviso)
+          </li>
+          <li>
             <kbd>Esc</kbd>: soltar el ratón · <kbd>L</kbd>: lista · <kbd>F3</kbd>: métricas
           </li>
         </ul>

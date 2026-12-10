@@ -7,6 +7,7 @@ import type { PointerLockControls as PointerLockControlsImpl } from 'three-stdli
 import { alternarPausa, alternarSilencio, saltar } from '../cine/video';
 import { useEstado } from '../estado';
 import { alternarSilencioEfectos } from '../sonido/sonido';
+import { proyectarNuevo } from '../cine/video';
 import { baldaApuntada } from './distribucion';
 import { SALIDA } from './planos';
 
@@ -205,6 +206,7 @@ function Interaccion() {
       else if (e.code === 'KeyN') alternarSilencioEfectos();
       else if (e.code === 'KeyF') useEstado.setState((s) => ({ velaEnMano: !s.velaEnMano }));
       else if (e.code === 'KeyQ') useEstado.setState({ llevando: null, apuntado: null });
+      else if (e.code === 'KeyV' && useEstado.getState().videoNuevo) proyectarNuevo();
     };
     window.addEventListener('mousedown', raton);
     window.addEventListener('keydown', tecla);

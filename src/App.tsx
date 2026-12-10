@@ -17,6 +17,7 @@ import { Sonidos } from './escena/Sonidos';
 import { Taller } from './escena/Taller';
 import { Velas } from './escena/Velas';
 import { ALTA, GRAFICA } from './calidad';
+import { proyectarNuevo } from './cine/video';
 import { useEstado } from './estado';
 import { despertar } from './sonido/sonido';
 import { Cartelera } from './ui/Cartelera';
@@ -133,6 +134,23 @@ export function App() {
     fuente.onerror = () => {
       if (!abierta) fuente.close();
     };
+    // Ha llegado un vídeo nuevo y ya está entero: se ofrece proyectarlo.
+    let relojVideo: ReturnType<typeof setTimeout> | undefined;
+    fuente.addEventListener('video', (e) => {
+      const { videos } = JSON.parse((e as MessageEvent<string>).data) as { videos: { id: string; nombre: string }[] };
+      if (!videos.length) return;
+      const anunciar = () => {
+        const s = useEstado.getState();
+        const estan = videos.filter((v) => s.catalogo?.elementos.some((x) => x.id === v.id));
+        if (!estan.length) return;
+        useEstado.setState({ videoNuevo: estan[estan.length - 1], videosNuevos: [...estan.map((v) => v.id).reverse(), ...s.videosNuevos.filter((id) => !estan.some((v) => v.id === id))].slice(0, 50) });
+        clearTimeout(relojVideo);
+        relojVideo = setTimeout(() => useEstado.setState({ videoNuevo: undefined }), 30_000);
+      };
+      // Normalmente el catálogo ya se recargó con el aviso anterior; si no, se recarga ahora.
+      if (videos.every((v) => useEstado.getState().catalogo?.elementos.some((x) => x.id === v.id))) anunciar();
+      else void useEstado.getState().recargar().then(anunciar).catch(() => {});
+    });
     fuente.addEventListener('catalogo', (e) => {
       const { archivos } = JSON.parse((e as MessageEvent<string>).data) as { archivos: number };
       useEstado
@@ -147,10 +165,13 @@ export function App() {
     });
     return () => {
       clearTimeout(reloj);
+      clearTimeout(relojVideo);
       fuente.close();
     };
   }, []);
   const avisoCatalogo = useEstado((s) => s.avisoCatalogo);
+  const videoNuevo = useEstado((s) => s.videoNuevo);
+  const paseando = useEstado((s) => s.vista === 'paseo');
 
   if (error) return <p className="error-fatal">No se pudo cargar la biblioteca: {error}</p>;
   if (!catalogo) return <p className="cargando">Cargando el catálogo…</p>;
@@ -195,10 +216,32 @@ export function App() {
         </Suspense>
       </Canvas>
       <Reticula />
-      {avisoCatalogo && (
-        <div className="aviso-flotante" role="status">
-          {avisoCatalogo}
+      {videoNuevo ? (
+        <div className="aviso-flotante con-botones" role="status">
+          <span>
+            Vídeo nuevo: <strong>{videoNuevo.nombre}</strong>
+          </span>
+          {paseando ? (
+            <span className="tecla">
+              <kbd>V</kbd> lo proyecta en el cine
+            </span>
+          ) : (
+            <>
+              <button className="principal" onClick={proyectarNuevo}>
+                Proyectar en el cine
+              </button>
+              <button onClick={() => useEstado.setState({ videoNuevo: undefined })} aria-label="Cerrar el aviso">
+                ✕
+              </button>
+            </>
+          )}
         </div>
+      ) : (
+        avisoCatalogo && (
+          <div className="aviso-flotante" role="status">
+            {avisoCatalogo}
+          </div>
+        )
       )}
       <pre id="metricas" className="metricas" hidden={!metricasVisibles} aria-hidden="true" />
       {vista === 'portada' && seleccionado === null && !cartelera && <Portada />}

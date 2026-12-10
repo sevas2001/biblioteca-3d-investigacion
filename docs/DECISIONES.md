@@ -325,3 +325,34 @@ Encargo del dueño: aplicar todas las mejoras que quedaban apuntadas.
 - La vigilancia de carpetas en unidades de red o discos externos (`fs.watch` puede no avisar ahí; queda el botón Actualizar).
 - El navegador real del dueño y mirar con el ratón (las pruebas mueven la cámara por programa).
 - El panel de pruebas baja a 1 fotograma por segundo cuando queda tapado; los tirones de ~1 s que se vieron al medir salen igual en baja sin estos cambios y se atribuyen a eso, pero no se ha confirmado en una ventana normal.
+
+---
+
+# Novena tanda: los vídeos recién descargados
+
+Encargo: que al descargar un vídeo nuevo aparezca en la biblioteca para reproducirlo.
+
+## Hecho
+
+- **Carpetas «solo vídeos»** (`soloVideos` en `biblioteca.config.json`): de esas carpetas solo entran MP4, WebM, MOV y MKV. Casilla en «Tus carpetas».
+- **Las descargas a medias no cuentan**: se ignoran `.crdownload`, `.part`, `.partial`, `.download` y `.opdownload`, en el catálogo y en la vigilancia.
+- **Aviso de vídeo nuevo** (evento `video` de `/api/eventos`): botón «Proyectar en el cine» o tecla `V` paseando; en la cartelera sale el primero con la marca «Nuevo».
+- Se añadió la carpeta Descargas del dueño en modo solo vídeos (se quita con su botón «Quitar»).
+
+## Decisiones
+
+- **Un vídeo nuevo se anuncia cuando dos lecturas seguidas de la carpeta dan el mismo tamaño**, para no ofrecer un archivo que aún se está escribiendo (una grabación de pantalla crece durante minutos).
+- **«Nuevo» es lo que llega con la biblioteca abierta.** Lo que cambió con el servidor apagado entra sin aviso al arrancar. La marca dura hasta recargar la página.
+- **Descargas entra en modo solo vídeos** porque tenía 170 archivos de todo tipo y el encargo hablaba de vídeos.
+- El aviso no proyecta solo: empezar un vídeo con sonido sin que nadie lo pida molesta, y el navegador exige un clic o una tecla.
+
+## Comprobado
+
+- `npm run build` y `npm test` (67 tests; 3 nuevos).
+- En el navegador: con un vídeo de prueba copiado a Descargas como `.crdownload`, nada cambia; al renombrarlo a `.mp4` aparece en la estantería y sale el aviso; el botón y la tecla `V` lo proyectan; en la cartelera sale el primero con «Nuevo». El archivo de prueba se borró.
+
+## Sin comprobar
+
+- Una descarga de verdad hecha desde el navegador (se simuló copiando y renombrando el archivo, que es lo que hace Chrome al terminar).
+- Una grabación de pantalla larga en curso: lo comprobado es la regla de los dos tamaños iguales, en las pruebas.
+- Navegadores que descargan sin extensión temporal: el archivo aparecería antes de terminar, aunque el aviso espera igualmente a que deje de crecer.

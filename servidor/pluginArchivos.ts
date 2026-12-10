@@ -7,7 +7,8 @@
  * - GET  /api/carpetas         → carpetas configuradas.
  * - GET  /api/colocacion       → libros cambiados de estante a mano.
  * - /api/jellyfin…             → conexión con un servidor Jellyfin para el cine (ver jellyfin.ts).
- * - GET  /api/eventos          → avisos en directo (Server-Sent Events): «catalogo» cuando cambian los archivos.
+ * - GET  /api/eventos          → avisos en directo (Server-Sent Events): «catalogo» cuando cambian los archivos
+ *                                y «video» cuando ha llegado un vídeo nuevo y ya está entero.
  * Cambios (solo desde la propia página, ver `peticionPropia`):
  * - POST /api/carpetas         → { ruta } añade una carpeta y regenera el catálogo.
  * - POST /api/carpetas/quitar  → { ruta } la quita y regenera.
@@ -31,7 +32,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import type { Connect, Plugin } from 'vite';
 import { crearJellyfin, ErrorJellyfin } from './jellyfin.ts';
-import { guardarConfig, IGNORAR_ARCHIVOS, IGNORAR_CARPETAS, leerConfig, motivoRechazo, regenerarDesdeConfig } from '../scripts/catalogo-lib.mjs';
+import { DESCARGA_A_MEDIAS, EXTENSIONES_VIDEO, guardarConfig, IGNORAR_ARCHIVOS, IGNORAR_CARPETAS, leerConfig, motivoRechazo, regenerarDesdeConfig } from '../scripts/catalogo-lib.mjs';
 import type { Catalogo, Elemento } from '../src/catalogo/esquema.ts';
 import { validarCatalogo } from '../src/catalogo/esquema.ts';
 import { MIME } from '../src/catalogo/tiposArchivo.ts';
@@ -107,7 +108,8 @@ function huella(catalogo: Catalogo | undefined): string {
 function cambioIgnorado(archivo: string | null): boolean {
   if (!archivo) return false;
   const partes = archivo.split(/[\\/]/);
-  return partes.some((p) => p.startsWith('.') || IGNORAR_CARPETAS.has(p)) || IGNORAR_ARCHIVOS.has(partes[partes.length - 1].toLowerCase());
+  const nombre = partes[partes.length - 1].toLowerCase();
+  return partes.some((p) => p.startsWith('.') || IGNORAR_CARPETAS.has(p)) || IGNORAR_ARCHIVOS.has(nombre) || DESCARGA_A_MEDIAS.has(nombre.slice(nombre.lastIndexOf('.') + 1));
 }
 
 export interface OpcionesPlugin {
@@ -210,16 +212,41 @@ export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = 
     req.on('close', () => oyentes.delete(res));
   }
 
+  /**
+   * Vídeos nuevos que aún pueden estar escribiéndose (una descarga, una grabación): id → tamaño visto.
+   * Se anuncian cuando dos lecturas seguidas dan el mismo tamaño.
+   */
+  const enEspera = new Map<string, number>();
+
   /** Alguien ha tocado una carpeta: se espera a que termine y se rehace el catálogo una sola vez. */
   function programarActualizacion() {
     if (pendiente) clearTimeout(pendiente);
     pendiente = setTimeout(() => {
       pendiente = null;
       void enCola(async () => {
-        const antes = huella((await cargar().catch(() => null))?.catalogo);
+        const viejo = (await cargar().catch(() => null))?.catalogo;
+        const antes = huella(viejo);
+        const habia = new Set(viejo?.elementos.map((e) => e.id));
         const r = await regenerarDesdeConfig(raizProyecto);
-        const ahora = huella((await cargar().catch(() => null))?.catalogo);
-        if (ahora !== antes) avisar('catalogo', { archivos: r.archivos });
+        const nuevo = (await cargar().catch(() => null))?.catalogo;
+        if (huella(nuevo) !== antes) avisar('catalogo', { archivos: r.archivos });
+        // Con un catálogo que ya existía, lo que no estaba es lo que acaba de llegar.
+        const listos: { id: string; nombre: string }[] = [];
+        for (const e of nuevo?.elementos ?? []) {
+          if (!EXTENSIONES_VIDEO.has(e.extension)) continue;
+          const visto = enEspera.get(e.id);
+          if (visto === undefined) {
+            if (viejo && !habia.has(e.id)) enEspera.set(e.id, e.tamano);
+          } else if (visto === e.tamano && e.tamano > 0) {
+            enEspera.delete(e.id);
+            listos.push({ id: e.id, nombre: e.nombre });
+          } else enEspera.set(e.id, e.tamano);
+        }
+        // Los que se han borrado antes de terminar dejan de esperarse.
+        const quedan = new Set(nuevo?.elementos.map((e) => e.id));
+        for (const id of enEspera.keys()) if (!quedan.has(id)) enEspera.delete(id);
+        if (listos.length) avisar('video', { videos: listos.slice(0, 10) });
+        if (enEspera.size) programarActualizacion();
       }).catch(() => {});
     }, opciones.esperaVigilancia ?? 1500);
     pendiente.unref?.();
@@ -266,12 +293,15 @@ export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = 
 
   const mismaRuta = (a: string, b: string) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
 
-  async function anadirCarpeta(ruta: unknown) {
+  /** Añade una carpeta (o cambia si de ella se quieren solo los vídeos). */
+  async function anadirCarpeta(ruta: unknown, soloVideos = false) {
     const motivo = await motivoRechazo(ruta);
     if (motivo) throw new ErrorPeticion(400, motivo);
     const abs = path.resolve((ruta as string).trim());
     const config = await leerConfig(raizProyecto);
     if (!config.carpetas.some((c) => mismaRuta(path.resolve(c), abs))) config.carpetas.push(abs);
+    config.soloVideos = config.soloVideos.filter((c) => !mismaRuta(path.resolve(c), abs));
+    if (soloVideos) config.soloVideos.push(abs);
     await guardarConfig(raizProyecto, config);
     const r = await regenerarDesdeConfig(raizProyecto);
     await vigilar();
@@ -310,7 +340,7 @@ export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = 
       case '/api/colocacion':
         return enviarJson(res, 200, { libros: await enCola(() => cambiarColocacion(cuerpo)) });
       case '/api/carpetas':
-        return enviarJson(res, 200, await enCola(() => anadirCarpeta(cuerpo.ruta)));
+        return enviarJson(res, 200, await enCola(() => anadirCarpeta(cuerpo.ruta, cuerpo.soloVideos === true)));
       case '/api/carpetas/quitar':
         return enviarJson(
           res,
@@ -329,7 +359,7 @@ export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = 
       case '/api/carpetas/elegir': {
         const elegida = await elegir();
         if (!elegida) return enviarJson(res, 200, { cancelado: true });
-        return enviarJson(res, 200, await enCola(() => anadirCarpeta(elegida)));
+        return enviarJson(res, 200, await enCola(() => anadirCarpeta(elegida, cuerpo.soloVideos === true)));
       }
       case '/api/catalogo/actualizar':
         return enviarJson(res, 200, await enCola(() => regenerarDesdeConfig(raizProyecto)));
@@ -399,7 +429,7 @@ export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = 
       }
       if (url.pathname === '/api/carpetas') {
         const config = await leerConfig(raizProyecto);
-        return enviarJson(res, 200, { carpetas: config.carpetas, selector: process.platform === 'win32' });
+        return enviarJson(res, 200, { carpetas: config.carpetas, soloVideos: config.soloVideos, selector: process.platform === 'win32' });
       }
       if (url.pathname === '/api/colocacion') return enviarJson(res, 200, { libros: await leerColocacion() });
       if (url.pathname === '/api/eventos' && req.method === 'GET') return eventos(req, res);
