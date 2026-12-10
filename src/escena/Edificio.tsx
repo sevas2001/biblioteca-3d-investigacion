@@ -9,7 +9,6 @@ import {
   type InstancedMesh,
   LatheGeometry,
   Matrix4,
-  MeshLambertMaterial,
   RepeatWrapping,
   SRGBColorSpace,
   type Texture,
@@ -21,6 +20,7 @@ import {
 import { ALTA } from '../calidad';
 import { useEstado } from '../estado';
 import { geometriaDeCajas, unirGeometrias, uvEnMetros } from './geometria';
+import { type Acabado, esFisico, type Mate, mate } from './materiales';
 import { cajasNave } from './alzado';
 import {
   adornos,
@@ -54,18 +54,22 @@ const matrizHueco = (x: number, y: number, z: number, rotY: number) =>
  * Texturas fotografiadas (Poly Haven, CC0; ver public/texturas/LICENCIA.md).
  * Sustituyen a la textura pintada por código cuando terminan de cargar; si
  * alguna falla, se queda la procedural.
+ *
+ * `pulido` multiplica el mapa de rugosidad de la foto (solo en calidad alta):
+ * menos de 1 = más pulido que la foto. El suelo y el mármol están gastados por
+ * el paso y brillan más que la piedra de los muros.
  */
 const FOTOS = {
-  suelo: { nombre: 'monastery_stone_floor', metros: 1.8 },
-  pared: { nombre: 'large_sandstone_blocks', metros: 3 },
-  tarima: { nombre: 'dark_wooden_planks', metros: 2 },
-  madera: { nombre: 'dark_wood', metros: 2 },
-  marmol: { nombre: 'marble_01', metros: 1.5 },
+  suelo: { nombre: 'monastery_stone_floor', metros: 1.8, pulido: 0.74 },
+  pared: { nombre: 'large_sandstone_blocks', metros: 3, pulido: 1 },
+  tarima: { nombre: 'dark_wooden_planks', metros: 2, pulido: 0.8 },
+  madera: { nombre: 'dark_wood', metros: 2, pulido: 0.8 },
+  marmol: { nombre: 'marble_01', metros: 1.5, pulido: 0.55 },
 } as const;
 const cargador = new TextureLoader();
 
-function vestir(m: MeshLambertMaterial, foto: keyof typeof FOTOS, relieve = 1, repetir?: [number, number]) {
-  const { nombre, metros } = FOTOS[foto];
+function vestir(m: Mate, foto: keyof typeof FOTOS, relieve = 1, repetir?: [number, number]) {
+  const { nombre, metros, pulido } = FOTOS[foto];
   const preparar = (t: Texture, color: boolean) => {
     t.wrapS = t.wrapT = RepeatWrapping;
     if (repetir) t.repeat.set(...repetir);
@@ -84,25 +88,34 @@ function vestir(m: MeshLambertMaterial, foto: keyof typeof FOTOS, relieve = 1, r
     m.bumpMap = null;
     m.needsUpdate = true;
   });
+  if (esFisico(m))
+    cargador.load(`/texturas/${nombre}_rough.jpg`, (t) => {
+      m.roughnessMap = preparar(t, false);
+      m.roughness = pulido;
+      m.needsUpdate = true;
+    });
   return m;
 }
 
-/** Un material mate por tipo de superficie. Lambert: barato con varias luces. */
-function crearMateriales(): Record<Material, MeshLambertMaterial> {
-  const con = (par: { map: MeshLambertMaterial['map']; bump?: MeshLambertMaterial['bumpMap'] }, relieve: number, color = '#ffffff') =>
-    new MeshLambertMaterial({ map: par.map, bumpMap: par.bump ?? null, bumpScale: relieve, color });
+/** Bronce: mate y con algo de brillo propio en baja; metal que refleja la sala en alta. */
+export const BRONCE: Acabado = { metal: 0.85, rugosidad: 0.42, reflejo: 1, color: '#c39a56', emissive: '#120b03' };
+
+/** Un material por tipo de superficie (ver materiales.ts: físico en alta, mate en baja). */
+function crearMateriales(): Record<Material, Mate> {
+  const con = (par: { map: Texture | null; bump?: Texture | null }, relieve: number, color = '#ffffff', acabado?: Acabado) =>
+    mate({ map: par.map, bumpMap: par.bump ?? null, bumpScale: relieve, color }, acabado);
   const roble = madera(101, 26, 22);
   const nogal = madera(202, 20, 11);
   return {
-    suelo: vestir(con(losas(), 3, '#cdbfa8'), 'suelo', 1.2),
-    tarima: vestir(con(tarima(), 2, '#d8c2a0'), 'tarima', 1),
-    pared: vestir(con(sillares(), 1.5, '#d9c8a8'), 'pared', 1.3),
-    techo: con(artesonado(), 4),
-    madera: vestir(con(roble, 1.5, '#e8cfa6'), 'madera', 0.8),
-    maderaOscura: vestir(con(nogal, 1.5, '#8a765c'), 'madera', 0.8),
-    peldano: vestir(con(marmol(), 0, '#d9cdb8'), 'marmol', 0.6),
-    barandilla: new MeshLambertMaterial({ color: '#7d5a24', emissive: '#2a1a05' }),
-    tela: con(tela(), 3),
+    suelo: vestir(con(losas(), 3, '#cdbfa8', { rugosidad: 0.68, reflejo: 0.55 }), 'suelo', 1.2),
+    tarima: vestir(con(tarima(), 2, '#d8c2a0', { rugosidad: 0.56, reflejo: 0.3 }), 'tarima', 1),
+    pared: vestir(con(sillares(), 1.5, '#d9c8a8', { rugosidad: 0.88 }), 'pared', 1.3),
+    techo: con(artesonado(), 4, '#ffffff', { rugosidad: 0.85 }),
+    madera: vestir(con(roble, 1.5, '#e8cfa6', { rugosidad: 0.53, reflejo: 0.25 }), 'madera', 0.8),
+    maderaOscura: vestir(con(nogal, 1.5, '#8a765c', { rugosidad: 0.53, reflejo: 0.25 }), 'madera', 0.8),
+    peldano: vestir(con(marmol(), 0, '#d9cdb8', { rugosidad: 0.28, reflejo: 0.9 }), 'marmol', 0.6),
+    barandilla: mate({ color: '#7d5a24', emissive: '#2a1a05' }, BRONCE),
+    tela: con(tela(), 3, '#ffffff', { rugosidad: 1 }),
   };
 }
 
@@ -215,7 +228,7 @@ function Columnas() {
   const material = useMemo(() => {
     const m = marmol().map;
     m.repeat.set(3, 2);
-    return new MeshLambertMaterial({ map: m, bumpMap: estrias(20), bumpScale: 5, color: '#e6d8bd' });
+    return mate({ map: m, bumpMap: estrias(20), bumpScale: 5, color: '#e6d8bd' }, { rugosidad: 0.45, reflejo: 0.35 });
   }, []);
   return (
     <>
@@ -233,7 +246,7 @@ function Rollos() {
     const e = new Euler();
     return {
       geometria: new CylinderGeometry(1, 1, 1, 12),
-      material: new MeshLambertMaterial({ map: papiro() }),
+      material: mate({ map: papiro() }, { rugosidad: 0.95 }),
       // El cilindro nace vertical: se tumba (giro en Z) y luego se orienta en planta.
       matrices: lista.map((r) => new Matrix4().compose(new Vector3(...r.pos), q.setFromEuler(e.set(0, r.rotY, Math.PI / 2, 'YXZ')).clone(), new Vector3(r.radio, r.largo, r.radio))),
       colores: lista.map((_, i) => new Color().setHSL(0.11, 0.35, 0.62 + ((i * 37) % 10) / 60)),
@@ -243,7 +256,7 @@ function Rollos() {
 }
 
 /** InstancedMesh estático a partir de una lista de matrices. */
-export function Instancias({ geometria, material, matrices, colores, sombra = true }: { geometria: BufferGeometry; material: MeshLambertMaterial; matrices: Matrix4[]; colores?: Color[]; sombra?: boolean }) {
+export function Instancias({ geometria, material, matrices, colores, sombra = true }: { geometria: BufferGeometry; material: Mate; matrices: Matrix4[]; colores?: Color[]; sombra?: boolean }) {
   const ref = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
     const m = ref.current;
@@ -259,9 +272,9 @@ export function Instancias({ geometria, material, matrices, colores, sombra = tr
   return <instancedMesh ref={ref} args={[geometria, material, matrices.length]} castShadow={ALTA && sombra} receiveShadow={ALTA && sombra} />;
 }
 
-let cache: Record<Material, MeshLambertMaterial> | null = null;
+let cache: Record<Material, Mate> | null = null;
 /** Los materiales del edificio, compartidos con la parte alta de la nave. */
-export function materialesEdificio(): Record<Material, MeshLambertMaterial> {
+export function materialesEdificio(): Record<Material, Mate> {
   return (cache ??= crearMateriales());
 }
 

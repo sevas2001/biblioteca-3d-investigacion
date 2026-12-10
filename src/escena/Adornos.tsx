@@ -1,9 +1,10 @@
 import { useGLTF } from '@react-three/drei';
 import { useMemo } from 'react';
-import { Box3, type BufferGeometry, Euler, LatheGeometry, Matrix4, type Mesh, MeshLambertMaterial, type MeshStandardMaterial, type Object3D, Quaternion, SRGBColorSpace, type Texture, TextureLoader, TorusGeometry, Vector2, Vector3 } from 'three';
+import { Box3, type BufferGeometry, Euler, LatheGeometry, Matrix4, type Mesh, type MeshStandardMaterial, type Object3D, Quaternion, SRGBColorSpace, type Texture, TextureLoader, TorusGeometry, Vector2, Vector3 } from 'three';
 import { ALTA } from '../calidad';
-import { Instancias } from './Edificio';
+import { BRONCE, Instancias } from './Edificio';
 import { unirGeometrias } from './geometria';
+import { type Mate, mate } from './materiales';
 import { adornos, type Modelo } from './planos';
 import { terracota } from './texturas';
 
@@ -30,7 +31,7 @@ function preparar(escena: Object3D, modelo: Modelo) {
     const malla = o as Mesh;
     if (!malla.isMesh) return;
     const original = malla.material as MeshStandardMaterial;
-    malla.material = new MeshLambertMaterial({ map: original.map, normalMap: original.normalMap, color: TINTE[modelo] });
+    malla.material = mate({ map: original.map, normalMap: original.normalMap, color: TINTE[modelo] }, modelo === 'brass_vase_01' ? { ...BRONCE, color: undefined, emissive: undefined } : { rugosidad: modelo === 'ceramic_pot' ? 0.5 : 0.62 });
     // No proyectan sombra: son las mallas más densas y la sombra del farol las dibujaría seis veces más.
     malla.castShadow = false;
     malla.receiveShadow = ALTA;
@@ -50,7 +51,7 @@ function conDetalle(escena: Object3D, modelo: Modelo) {
   escena.traverse((o) => {
     const malla = o as Mesh;
     if (!malla.isMesh) return;
-    const propio = (malla.material as MeshLambertMaterial).clone();
+    const propio = (malla.material as Mate).clone();
     malla.material = propio;
     const poner = (sufijo: string, color: boolean, aplicar: (t: Texture) => void) =>
       cargador.load(`/modelos/${modelo}/textures/${modelo}_${sufijo}_2k.jpg`, (t) => {
@@ -141,7 +142,7 @@ function Anforas() {
     const e = new Euler();
     return {
       geometria: geometriaAnfora(),
-      material: new MeshLambertMaterial({ map: terracota() }),
+      material: mate({ map: terracota() }, { rugosidad: 0.8 }),
       matrices: adornos().anforas.map((a) => new Matrix4().compose(new Vector3(...a.pos), q.setFromEuler(e.set(0, a.rotY, 0)).clone(), new Vector3(a.alto, a.alto, a.alto))),
     };
   }, []);

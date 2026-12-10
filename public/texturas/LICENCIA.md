@@ -1,6 +1,6 @@
 # Texturas
 
-Texturas de [Poly Haven](https://polyhaven.com), publicadas con licencia **CC0** (dominio público). Versión de 1024 px, color (`_diff`) y relieve (`_nor_gl`).
+Texturas de [Poly Haven](https://polyhaven.com), publicadas con licencia **CC0** (dominio público). Versión de 1024 px: color (`_diff`), relieve (`_nor_gl`) y rugosidad (`_rough`, solo se usa en calidad alta).
 
 | Archivo | Recurso en Poly Haven | Uso |
 |---|---|---|

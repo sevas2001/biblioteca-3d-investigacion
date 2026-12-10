@@ -1,10 +1,11 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { BoxGeometry, Color, Euler, InstancedBufferAttribute, type InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
+import { BoxGeometry, Color, Euler, InstancedBufferAttribute, type InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { resolverTipo } from '../catalogo/tiposArchivo';
 import { ALTA } from '../calidad';
 import { useEstado } from '../estado';
 import { azarDe } from './distribucion';
 import { luzFijaEnShader } from './luzFija';
+import { type Mate, mate } from './materiales';
 import { lomos, VARIANTES_LOMO } from './texturas';
 
 const RESALTE = new Color('#ffe9a6');
@@ -21,9 +22,10 @@ export function colorLibro(extension: string, id: string, destino = new Color())
  * en relieve y filetes dorados. Cada instancia elige uno de los lomos del
  * atlas con el atributo `aLomo` (un pequeño parche del shader estándar).
  */
-export function materialTapas(): MeshLambertMaterial {
+export function materialTapas(): Mate {
   const t = lomos();
-  const m = new MeshLambertMaterial({ map: t.map, bumpMap: t.bump, bumpScale: 2.5, emissiveMap: t.dorado, emissive: '#ffffff', emissiveIntensity: 0.32 });
+  // Cuero encerado: brilla un poco al acercar el farol.
+  const m = mate({ map: t.map, bumpMap: t.bump, bumpScale: 2.5, emissiveMap: t.dorado, emissive: '#ffffff', emissiveIntensity: 0.32 }, { rugosidad: 0.5 });
   m.onBeforeCompile = (shader) => {
     luzFijaEnShader(shader);
     const ancho = (1 / VARIANTES_LOMO).toFixed(4);
@@ -65,7 +67,7 @@ export function Libros() {
   }, [libros.length]);
   const geometriaPaginas = useMemo(() => new BoxGeometry(1, 1, 1), []);
   const material = useMemo(materialTapas, []);
-  const materialPaginas = useMemo(() => new MeshLambertMaterial({ color: '#d8c9a3' }), []);
+  const materialPaginas = useMemo(() => mate({ color: '#d8c9a3' }, { rugosidad: 0.95 }), []);
   /** Índice de elemento → índice de instancia. */
   const instanciaDe = useMemo(() => new Map(libros.map((l, i) => [l.indice, i])), [libros]);
   const anterior = useRef<number | null>(null);

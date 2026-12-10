@@ -55,3 +55,31 @@ describe('reconocer la gráfica', () => {
     expect(esIntegrada('')).toBe(false);
   });
 });
+
+describe('la luz fija en los materiales físicos', () => {
+  it('three.js sigue teniendo los puntos del shader donde se engancha', async () => {
+    const { ShaderChunk, ShaderLib } = await import('three');
+    for (const lib of [ShaderLib.lambert, ShaderLib.physical]) {
+      expect(lib.vertexShader).toContain('#include <project_vertex>');
+      expect(lib.fragmentShader).toContain('#include <lights_fragment_begin>');
+      expect(lib.fragmentShader).toContain('#include <lights_fragment_maps>');
+    }
+    expect(ShaderLib.physical.fragmentShader).toContain('#define STANDARD');
+    // Lo que usa el brillo de la luz fija y el reflejo de la sala.
+    expect(ShaderChunk.lights_physical_pars_fragment).toContain('vec3 BRDF_GGX( const in vec3 lightDir, const in vec3 viewDir, const in vec3 normal, const in PhysicalMaterial material )');
+    expect(ShaderChunk.lights_physical_pars_fragment).toContain('multiScatteringCompensation');
+    expect(ShaderChunk.lights_fragment_begin).toContain('vec3 radiance = vec3( 0.0 );');
+    expect(ShaderChunk.lights_fragment_begin).toContain('vec3 iblIrradiance = vec3( 0.0 );');
+  });
+  it('el parche añade brillo y atenúa el reflejo solo en los materiales físicos', async () => {
+    const { ShaderLib } = await import('three');
+    const { luzFijaEnShader } = await import('./luzFija');
+    const s = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
+    luzFijaEnShader(s);
+    expect(Object.keys(s.uniforms).sort()).toEqual(['luzFijaColor', 'luzFijaFuerza', 'luzFijaInv', 'luzFijaMapa', 'luzFijaMin']);
+    expect(s.vertexShader).toContain('vPosLuz = ( modelMatrix * posLuz ).xyz;');
+    expect(s.fragmentShader).toContain('reflectedLight.directSpecular += llega * BRDF_GGX');
+    expect(s.fragmentShader).toContain('radiance *= luzFijaEntorno;');
+    expect(s.fragmentShader.indexOf('#ifdef STANDARD')).toBeGreaterThan(0);
+  });
+});

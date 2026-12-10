@@ -1,8 +1,9 @@
 import { useGLTF } from '@react-three/drei';
 import { useMemo } from 'react';
-import { type Material as MaterialThree, type Mesh, MeshLambertMaterial, type Object3D, RepeatWrapping } from 'three';
+import { type Material as MaterialThree, type Mesh, type Object3D, RepeatWrapping } from 'three';
 import { ALTA } from '../calidad';
-import { materialesEdificio } from './Edificio';
+import { BRONCE, materialesEdificio } from './Edificio';
+import { mate } from './materiales';
 import { MEDALLON, type PiezaTaller, taller } from './planos';
 import { marmol, medallon, papiro } from './texturas';
 
@@ -24,10 +25,10 @@ function crearMateriales(): Record<string, MaterialThree> {
     madera: edificio.madera,
     maderaOscura: edificio.maderaOscura,
     marmol: edificio.peldano,
-    bronce: new MeshLambertMaterial({ color: '#8a6426', emissive: '#2a1a05' }),
-    papiro: new MeshLambertMaterial({ map: hoja, color: '#f0e2c0' }),
-    tinta: new MeshLambertMaterial({ color: '#3a120c' }),
-    palma: new MeshLambertMaterial({ map: piedra, color: '#e6d8bd' }),
+    bronce: mate({ color: '#8a6426', emissive: '#2a1a05' }, BRONCE),
+    papiro: mate({ map: hoja, color: '#f0e2c0' }, { rugosidad: 0.95 }),
+    tinta: mate({ color: '#3a120c' }, { rugosidad: 0.7 }),
+    palma: mate({ map: piedra, color: '#e6d8bd' }, { rugosidad: 0.5 }),
   };
 }
 
@@ -50,7 +51,7 @@ export function Taller() {
   const materiales = useMemo(crearMateriales, []);
   const base = useMemo(() => new Map(MODELOS.map((m, i) => [m, preparar(cargados[i].scene, materiales, m !== 'capitel')])), [cargados, materiales]);
   const piezas = useMemo(() => taller().piezas, []);
-  const suelo = useMemo(() => new MeshLambertMaterial({ map: medallon(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), []);
+  const suelo = useMemo(() => mate({ map: medallon(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, { rugosidad: 0.4, reflejo: 0.7 }), []);
   return (
     <>
       {piezas.map((p, i) => (

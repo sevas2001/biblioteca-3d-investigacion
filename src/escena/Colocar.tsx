@@ -1,9 +1,10 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import { AdditiveBlending, Color, type Group, MeshBasicMaterial, MeshLambertMaterial, Vector3 } from 'three';
+import { AdditiveBlending, Color, type Group, MeshBasicMaterial, Vector3 } from 'three';
 import { useEstado } from '../estado';
 import { medidasLibro } from './distribucion';
 import { colorLibro } from './Libros';
+import { mate } from './materiales';
 import { aMundo, baseBalda, MEDIDAS } from './planos';
 
 /** Dónde se lleva el libro respecto a los ojos: abajo a la izquierda (el farol va a la derecha). */
@@ -24,8 +25,8 @@ export function Colocar() {
   const destino = useMemo(() => new Vector3(), []);
   const brillo = useMemo(() => new MeshBasicMaterial({ color: '#ffd98a', transparent: true, opacity: 0.22, blending: AdditiveBlending, depthWrite: false, toneMapped: false }), []);
   const el = llevando !== null ? catalogo?.elementos[llevando] : undefined;
-  const tapas = useMemo(() => new MeshLambertMaterial({ color: el ? colorLibro(el.extension, el.id) : new Color('#553322'), emissive: '#1a1008' }), [el]);
-  const hojas = useMemo(() => new MeshLambertMaterial({ color: '#d8c9a3', emissive: '#2a2416' }), []);
+  const tapas = useMemo(() => mate({ color: el ? colorLibro(el.extension, el.id) : new Color('#553322'), emissive: '#1a1008' }, { rugosidad: 0.5 }), [el]);
+  const hojas = useMemo(() => mate({ color: '#d8c9a3', emissive: '#2a2416' }, { rugosidad: 0.95 }), []);
 
   useFrame((_, dt) => {
     const g = libro.current;

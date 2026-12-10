@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { MeshLambertMaterial } from 'three';
 import { ALTA } from '../calidad';
 import { materialesEdificio } from './Edificio';
 import { piezasAbside, piezasExedra } from './hornacina';
+import { mate } from './materiales';
 import { mosaicoAbside, venera } from './texturas';
 
 /**
@@ -15,11 +15,12 @@ export function Hornacinas() {
   const exedra = useMemo(piezasExedra, []);
   const mosaico = useMemo(() => {
     const t = mosaicoAbside();
-    return new MeshLambertMaterial({ map: t.map, emissiveMap: t.dorado, emissive: '#ffcf6a', emissiveIntensity: ALTA ? 0.5 : 0.3 });
+    // Teselas de vidrio: pulidas, devuelven la luz de los candelabros.
+    return mate({ map: t.map, emissiveMap: t.dorado, emissive: '#ffcf6a', emissiveIntensity: ALTA ? 0.5 : 0.3 }, { rugosidad: 0.32, reflejo: 0.5 });
   }, []);
   const concha = useMemo(() => {
     const t = venera();
-    return new MeshLambertMaterial({ map: t.map, bumpMap: t.bump ?? null, bumpScale: 6 });
+    return mate({ map: t.map, bumpMap: t.bump ?? null, bumpScale: 6 }, { rugosidad: 0.6 });
   }, []);
   return (
     <>

@@ -1,4 +1,4 @@
-import { Color, Data3DTexture, DataUtils, HalfFloatType, LinearFilter, MeshLambertMaterial, RGBAFormat, Vector3 } from 'three';
+import { Color, Data3DTexture, DataUtils, HalfFloatType, LinearFilter, MeshLambertMaterial, MeshStandardMaterial, RGBAFormat, Vector3 } from 'three';
 import { ABSIDE, iluminacion, MEDIDAS } from './planos';
 
 /**
@@ -137,6 +137,8 @@ export function luzFijaEnShader(shader: Programa) {
     .replace(
       '#include <lights_fragment_begin>',
       `#include <lights_fragment_begin>
+      // Cuánto se ve el reflejo de la sala aquí: a oscuras, casi nada.
+      float luzFijaEntorno = 1.0;
       #if defined( RE_IndirectDiffuse )
       {
         vec4 lf = texture( luzFijaMapa, ( vPosLuz - luzFijaMin ) * luzFijaInv );
@@ -145,14 +147,34 @@ export function luzFijaEnShader(shader: Programa) {
         float unLado = length( lf.rgb ) / max( lf.a, 1e-4 );
         float e = max( dot( nMundo, lf.rgb ), 0.0 ) + 0.25 * ( 1.0 - unLado ) * lf.a;
         irradiance += luzFijaColor * ( e * luzFijaFuerza );
+        #ifdef STANDARD
+          // Material físico: además del sombreado mate, el brillo de la luz fija,
+          // como si toda viniera de su dirección media (misma cuenta que una luz de three.js).
+          float haciaUnLado = length( lf.rgb );
+          if ( haciaUnLado > 1e-4 ) {
+            vec3 dirLuz = normalize( ( viewMatrix * vec4( lf.rgb, 0.0 ) ).xyz );
+            vec3 llega = luzFijaColor * ( haciaUnLado * saturate( dot( geometryNormal, dirLuz ) ) * luzFijaFuerza );
+            reflectedLight.directSpecular += llega * BRDF_GGX( dirLuz, geometryViewDir, geometryNormal, material ) * material.multiScatteringCompensation;
+          }
+          luzFijaEntorno = clamp( lf.a * 0.7, 0.06, 1.0 );
+        #endif
       }
+      #endif`,
+    )
+    .replace(
+      '#include <lights_fragment_maps>',
+      `#include <lights_fragment_maps>
+      #if defined( STANDARD ) && defined( USE_ENVMAP )
+        // De la foto de la sala solo se quiere el reflejo: la luz ambiente ya está puesta a mano.
+        radiance *= luzFijaEntorno;
+        iblIrradiance = vec3( 0.0 );
       #endif`,
     );
 }
 
 let instalada = false;
 /**
- * Hace que TODOS los materiales mate (Lambert) lean la rejilla, sin tener que
+ * Hace que TODOS los materiales con luces (mate y físicos) lean la rejilla, sin tener que
  * tocarlos uno a uno. Los que ya parchean su shader (los libros) llaman ellos
  * mismos a `luzFijaEnShader`.
  */
@@ -160,6 +182,9 @@ export function instalarLuzFija() {
   if (instalada) return;
   instalada = true;
   MeshLambertMaterial.prototype.onBeforeCompile = function (shader) {
+    luzFijaEnShader(shader);
+  };
+  MeshStandardMaterial.prototype.onBeforeCompile = function (shader) {
     luzFijaEnShader(shader);
   };
 }

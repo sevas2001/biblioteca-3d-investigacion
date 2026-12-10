@@ -108,6 +108,13 @@ function crearTubo(gl: WebGLRenderer) {
         b.setSize(w, h);
       });
     },
+    /** Prepara los shaders de toda la escena tal como se van a usar aquí (dibujando sobre `escena`). */
+    preparar(scene: Scene, camera: Camera) {
+      gl.setRenderTarget(escena);
+      const listo = gl.compileAsync(scene, camera);
+      gl.setRenderTarget(null);
+      return listo;
+    },
     dibujar(scene: Scene, camera: Camera, tiempo: number) {
       gl.setRenderTarget(escena);
       gl.render(scene, camera);
@@ -211,6 +218,15 @@ export function Dibujo() {
     tubo?.tamano(v.x, v.y);
   }, [gl, tubo, size, dpr]);
   useEffect(() => () => tubo?.liberar(), [tubo]);
+
+  // Los shaders se preparan todos al cargar, también los de lo que aún no se ve: si no, la primera vez que
+  // se mira hacia cada sitio la imagen se queda parada mientras se compilan. Se repite cuando han llegado
+  // las texturas y la foto de la sala (Entorno.tsx), que cambian los materiales.
+  useEffect(() => {
+    const preparar = () => void (tubo ? tubo.preparar(scene, camera) : gl.compileAsync(scene, camera)).catch(() => {});
+    const relojes = [600, 2500, 4500, 7500].map((ms) => setTimeout(preparar, ms));
+    return () => relojes.forEach(clearTimeout);
+  }, [gl, tubo, scene, camera]);
 
   // gl.info se pondría a cero en cada pase: se reinicia a mano una vez por fotograma para que las métricas cuenten todo.
   useEffect(() => {
