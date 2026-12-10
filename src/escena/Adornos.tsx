@@ -1,18 +1,19 @@
 import { useGLTF } from '@react-three/drei';
 import { useMemo } from 'react';
-import { Box3, type BufferGeometry, Euler, LatheGeometry, Matrix4, type Mesh, MeshLambertMaterial, type MeshStandardMaterial, type Object3D, Quaternion, TorusGeometry, Vector2, Vector3 } from 'three';
+import { Box3, type BufferGeometry, Euler, LatheGeometry, Matrix4, type Mesh, MeshLambertMaterial, type MeshStandardMaterial, type Object3D, Quaternion, SRGBColorSpace, type Texture, TextureLoader, TorusGeometry, Vector2, Vector3 } from 'three';
 import { ALTA } from '../calidad';
 import { Instancias } from './Edificio';
 import { unirGeometrias } from './geometria';
 import { adornos, type Modelo } from './planos';
 import { terracota } from './texturas';
 
-const MODELOS: Modelo[] = ['gothic_statue', 'marble_bust_01', 'horse_head', 'antique_ceramic_vase_01', 'brass_vase_01', 'ceramic_pot'];
+const MODELOS: Modelo[] = ['gothic_statue', 'lion_head', 'marble_bust_01', 'horse_head', 'antique_ceramic_vase_01', 'brass_vase_01', 'ceramic_pot'];
 const ruta = (m: Modelo) => `/modelos/${m}/${m}.gltf`;
 
 /** Tinte de cada modelo: con la luz de las velas, el color original puede quedar apagado o chillón. */
 const TINTE: Record<Modelo, string> = {
   gothic_statue: '#e8dcc6',
+  lion_head: '#f0d8b0',
   marble_bust_01: '#f2e8d6',
   horse_head: '#e6d8c0',
   antique_ceramic_vase_01: '#ffffff',
@@ -39,11 +40,46 @@ function preparar(escena: Object3D, modelo: Modelo) {
   return { escena, caja, alto: caja.max.y - caja.min.y, centro: caja.getCenter(new Vector3()) };
 }
 
+const cargador = new TextureLoader();
+
+/**
+ * Una pieza muy ampliada (la estatua del ábside) enseñaría los píxeles de la
+ * textura normal: se le pone la de 2048 px en cuanto termina de cargar.
+ */
+function conDetalle(escena: Object3D, modelo: Modelo) {
+  escena.traverse((o) => {
+    const malla = o as Mesh;
+    if (!malla.isMesh) return;
+    const propio = (malla.material as MeshLambertMaterial).clone();
+    malla.material = propio;
+    const poner = (sufijo: string, color: boolean, aplicar: (t: Texture) => void) =>
+      cargador.load(`/modelos/${modelo}/textures/${modelo}_${sufijo}_2k.jpg`, (t) => {
+        // Las texturas de un glTF van sin voltear.
+        t.flipY = false;
+        if (color) t.colorSpace = SRGBColorSpace;
+        t.anisotropy = 8;
+        aplicar(t);
+        propio.needsUpdate = true;
+      });
+    poner('diff', true, (t) => (propio.map = t));
+    poner('nor_gl', false, (t) => (propio.normalMap = t));
+  });
+}
+
 /** Estatuas, bustos y vasijas: modelos CC0 de Poly Haven (ver public/modelos/LICENCIA.md). */
 function Piezas() {
   const cargados = useGLTF(MODELOS.map(ruta));
   const base = useMemo(() => new Map(MODELOS.map((m, i) => [m, preparar(cargados[i].scene, m)])), [cargados]);
   const piezas = useMemo(() => adornos().piezas, []);
+  const copias = useMemo(
+    () =>
+      piezas.map((p) => {
+        const copia = base.get(p.modelo)!.escena.clone();
+        if (p.detalle) conDetalle(copia, p.modelo);
+        return copia;
+      }),
+    [piezas, base],
+  );
   return (
     <>
       {piezas.map((p, i) => {
@@ -52,7 +88,7 @@ function Piezas() {
         return (
           <group key={i} position={p.pos} rotation={[0, p.rotY, 0]} scale={escala}>
             {/* Se centra en planta y se apoya la base en el suelo del grupo. */}
-            <primitive object={b.escena.clone()} position={[-b.centro.x, -b.caja.min.y, -b.centro.z]} />
+            <primitive object={copias[i]} position={[-b.centro.x, -b.caja.min.y, -b.centro.z]} />
           </group>
         );
       })}

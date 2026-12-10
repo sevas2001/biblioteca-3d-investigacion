@@ -7,7 +7,7 @@
 import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Matrix4 } from 'three';
 import { azarDe } from './distribucion';
 import { unirGeometrias } from './geometria';
-import { alturaBoveda, type Caja, MEDIDAS } from './planos';
+import { alturaBoveda, type Caja, enMuro, MEDIDAS, type MuroNave } from './planos';
 
 const X = MEDIDAS.anchoX / 2;
 const Z = MEDIDAS.fondoZ / 2;
@@ -16,7 +16,7 @@ const N = MEDIDAS.nave;
 const G = N.galeria;
 const VUELO = 0.95;
 
-export type Muro = 'izquierdo' | 'derecho' | 'fondo' | 'entrada';
+export type Muro = MuroNave;
 
 /** Estantería alta: `centro` es el punto medio de su base contra el muro. */
 export interface EstanteAlto {
@@ -46,18 +46,6 @@ export function matrizMuro(muro: Muro, a: number, y: number): Matrix4 {
   if (muro === 'entrada') return m.makeRotationY(Math.PI).setPosition(a, y, Z);
   if (muro === 'izquierdo') return m.makeRotationY(Math.PI / 2).setPosition(-X, y, a);
   return m.makeRotationY(-Math.PI / 2).setPosition(X, y, a);
-}
-
-/** Convierte una caja descrita en el sistema del muro en una Caja del mundo. */
-function enMuro(muro: Muro, a: number, y: number, min: [number, number, number], max: [number, number, number], material: Caja['material']): Caja {
-  const cx = (min[0] + max[0]) / 2;
-  const cy = (min[1] + max[1]) / 2;
-  const cz = (min[2] + max[2]) / 2;
-  const t: [number, number, number] = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
-  if (muro === 'fondo') return { centro: [a + cx, y + cy, -Z + cz], tamano: t, material };
-  if (muro === 'entrada') return { centro: [a - cx, y + cy, Z - cz], tamano: t, material };
-  if (muro === 'izquierdo') return { centro: [-X + cz, y + cy, a - cx], tamano: [t[2], t[1], t[0]], material };
-  return { centro: [X - cz, y + cy, a + cx], tamano: [t[2], t[1], t[0]], material };
 }
 
 /** Cajas visibles de la parte alta (se unen con el resto del edificio, por material). */

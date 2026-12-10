@@ -26,7 +26,9 @@ import {
   adornos,
   barandillas,
   type Caja,
+  cajasNichos,
   cierresEscalera,
+  colisionHornacinas,
   type Columna,
   columnas,
   estructura,
@@ -123,6 +125,7 @@ function useGeometriasVisibles(): [Material, BufferGeometry][] {
       ...adornos().pedestales,
       ...cajasNave(),
       ...taller().cajas,
+      ...cajasNichos(),
     ];
     const agrupadas = new Map<Material, Caja[]>();
     for (const c of cajas) {
@@ -152,7 +155,9 @@ function geometriaColision(modo: ModoEscalera): BufferGeometry {
   const fustes: Caja[] = columnas().map((c) => ({ centro: [c.x, c.alto / 2, c.z], tamano: [c.radio * 1.9, c.alto, c.radio * 1.9], material: 'peldano' }));
   const escalera = modo === 'rampa' ? [rampa()] : peldanos();
   return geometriaDeCajas([
-    ...estructura(),
+    // Muros macizos, sin los nichos: nadie se cuela por uno de un salto.
+    ...estructura(false),
+    ...colisionHornacinas(),
     ...escalera,
     ...cierresEscalera(),
     ...barandillas().colision,
@@ -227,7 +232,7 @@ function Rollos() {
     const q = new Quaternion();
     const e = new Euler();
     return {
-      geometria: new CylinderGeometry(1, 1, 1, 10),
+      geometria: new CylinderGeometry(1, 1, 1, 12),
       material: new MeshLambertMaterial({ map: papiro() }),
       // El cilindro nace vertical: se tumba (giro en Z) y luego se orienta en planta.
       matrices: lista.map((r) => new Matrix4().compose(new Vector3(...r.pos), q.setFromEuler(e.set(0, r.rotY, Math.PI / 2, 'YXZ')).clone(), new Vector3(r.radio, r.largo, r.radio))),

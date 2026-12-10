@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { Adornos } from './escena/Adornos';
 import { Cine } from './escena/Cine';
 import { Edificio } from './escena/Edificio';
+import { Hornacinas } from './escena/Hornacinas';
 import { Dibujo, Polvo } from './escena/Efectos';
 import { Jugador } from './escena/Jugador';
 import { Libros } from './escena/Libros';
@@ -118,6 +119,7 @@ export function App() {
         <Suspense fallback={null}>
           <Luces />
           <Edificio />
+          <Hornacinas />
           <Libros />
           <Rotulos />
           <Velas />

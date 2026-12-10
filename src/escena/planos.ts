@@ -9,6 +9,11 @@
  *   Escalera:     X ∈ [-1.2, 1.2], sube de Z = 4 (abajo) a Z = -2 (arriba).
  *   Sala de cine: X ∈ [12.3, 27.3], Z ∈ [-1.5, 9.5], tras un arco en la pared
  *                 derecha (Z ∈ [3, 5]). La pantalla está en la pared del fondo (X = 27.3).
+ *   Ábside:       semicírculo de radio 4 que se abre en la pared izquierda (Z ∈ [0, 8]),
+ *                 con la estatua grande. Enfrente queda el arco del cine.
+ *   Exedra:       semicírculo de radio 2 con un banco corrido, en la pared derecha
+ *                 bajo la entreplanta (Z ∈ [-7, -3]).
+ *   Nichos:       huecos para rollos abiertos en el propio muro.
  */
 
 export type Material = 'suelo' | 'tarima' | 'pared' | 'techo' | 'madera' | 'maderaOscura' | 'peldano' | 'barandilla' | 'tela';
@@ -79,18 +84,127 @@ function caja(min: [number, number, number], max: [number, number, number], mate
   };
 }
 
-/** Estructura fija: suelos, paredes, techo y forjado de la entreplanta. */
-export function estructura(): Caja[] {
+// ---------------------------------------------------------------------------
+// Ábside, exedra y nichos: lo que se abre en los muros.
+
+/** Nicho semicircular con media cúpula que se abre en un muro lateral. */
+export interface Hornacina {
+  /** -1: muro izquierdo; 1: muro derecho. */
+  lado: -1 | 1;
+  /** Centro a lo largo del muro. */
+  z: number;
+  radio: number;
+  /** Altura a la que arranca el arco (y la media cúpula). La clave queda en jamba + radio. */
+  jamba: number;
+}
+
+/** Ábside de la estatua: frente al arco del cine, en el eje que cruza la nave. */
+export const ABSIDE: Hornacina = { lado: -1, z: 4, radio: 4, jamba: 2.6 };
+/** Exedra: rincón de tertulia con un banco de mármol corrido, bajo la entreplanta. */
+export const EXEDRA: Hornacina = { lado: 1, z: -5, radio: 2, jamba: 1.4 };
+export const BANCO_EXEDRA = { alto: 0.46, fondo: 0.52 };
+/** Pedestal redondo de la estatua del ábside: centro a esta distancia del muro, radio y alto. */
+export const PEDESTAL_ABSIDE = { dentro: 1.9, radio: 1.75, alto: 1.2 };
+
+/** Centro en planta del semicírculo de una hornacina (sobre la cara exterior del muro). */
+export function centroHornacina(h: Hornacina): [number, number] {
+  return [h.lado * (X + P), h.z];
+}
+
+export type MuroNave = 'izquierdo' | 'derecho' | 'fondo' | 'entrada';
+
+/** Convierte una caja descrita en el sistema de un muro (x a lo largo, y arriba, z hacia la sala) en una Caja del mundo. */
+export function enMuro(muro: MuroNave, a: number, y: number, min: [number, number, number], max: [number, number, number], material: Material): Caja {
+  const cx = (min[0] + max[0]) / 2;
+  const cy = (min[1] + max[1]) / 2;
+  const cz = (min[2] + max[2]) / 2;
+  const t: [number, number, number] = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+  if (muro === 'fondo') return { centro: [a + cx, y + cy, -Z + cz], tamano: t, material };
+  if (muro === 'entrada') return { centro: [a - cx, y + cy, Z - cz], tamano: t, material };
+  if (muro === 'izquierdo') return { centro: [-X + cz, y + cy, a - cx], tamano: [t[2], t[1], t[0]], material };
+  return { centro: [X - cz, y + cy, a + cx], tamano: [t[2], t[1], t[0]], material };
+}
+
+/** Nicho rectangular para rollos, abierto en el muro (como los de la biblioteca de Celso). */
+export interface Nicho {
+  muro: MuroNave;
+  /** Centro a lo largo del muro. */
+  a: number;
+  /** Altura del alféizar. */
+  y: number;
+  ancho: number;
+  alto: number;
+  /** Cuánto se mete en el muro. */
+  fondo: number;
+  /** Baldas intermedias. */
+  baldas: number;
+}
+
+export function nichos(): Nicho[] {
+  const out: Nicho[] = [];
+  const arriba = { y: 3.8, ancho: 1.2, alto: 2.4, baldas: 2 };
+  // A los lados del ábside: uno a mano, a ras de suelo, y otro encima.
+  for (const a of [ABSIDE.z - ABSIDE.radio - 1.05, ABSIDE.z + ABSIDE.radio + 1.05]) {
+    out.push({ muro: 'izquierdo', a, y: 0.6, ancho: 1.2, alto: 2.6, fondo: 0.55, baldas: 3 });
+    out.push({ muro: 'izquierdo', a, ...arriba, fondo: 0.55 });
+  }
+  // Una hilera alta sobre las estanterías. En el muro derecho son menos hondos: detrás está el cine.
+  for (const a of [0, 2, 4, 6, 8]) out.push({ muro: 'derecho', a, ...arriba, fondo: 0.26 });
+  for (let a = -10; a <= 10; a += 2) out.push({ muro: 'entrada', a, ...arriba, fondo: 0.55 });
+  return out;
+}
+
+/** Hueco rectangular en un muro: tramo [a0, a1] a lo largo del muro y alturas [y0, y1]. */
+interface Vano {
+  a0: number;
+  a1: number;
+  y0: number;
+  y1: number;
+}
+
+/** Un muro macizo menos sus vanos, troceado en cajas. `eje` es la dirección en la que corre el muro. */
+function muro(eje: 'x' | 'z', f0: number, f1: number, a0: number, a1: number, alto: number, vanos: Vano[]): Caja[] {
+  const cortes = [...new Set([a0, a1, ...vanos.flatMap((v) => [v.a0, v.a1])])].filter((c) => c >= a0 && c <= a1).sort((p, q) => p - q);
+  const out: Caja[] = [];
+  const pieza = (p: number, q: number, y0: number, y1: number) => {
+    if (q - p < 1e-6 || y1 - y0 < 1e-6) return;
+    out.push(eje === 'z' ? caja([f0, y0, p], [f1, y1, q], 'pared') : caja([p, y0, f0], [q, y1, f1], 'pared'));
+  };
+  for (let i = 0; i + 1 < cortes.length; i++) {
+    const [p, q] = [cortes[i], cortes[i + 1]];
+    let y = 0;
+    for (const v of vanos.filter((v) => v.a0 <= p + 1e-9 && v.a1 >= q - 1e-9).sort((m, n) => m.y0 - n.y0)) {
+      pieza(p, q, y, v.y0);
+      y = Math.max(y, v.y1);
+    }
+    pieza(p, q, y, alto);
+  }
+  return out;
+}
+
+const vanoHornacina = (h: Hornacina): Vano => ({ a0: h.z - h.radio, a1: h.z + h.radio, y0: 0, y1: h.jamba + h.radio });
+const vanosNichos = (m: MuroNave): Vano[] => nichos().filter((n) => n.muro === m).map((n) => ({ a0: n.a - n.ancho / 2, a1: n.a + n.ancho / 2, y0: n.y, y1: n.y + n.alto }));
+
+/**
+ * Estructura fija: suelos, paredes, techo y forjado de la entreplanta.
+ * Con `conNichos = false` los muros salen sin los nichos (para la colisión:
+ * así nadie se cuela por uno de un salto).
+ */
+export function estructura(conNichos = true): Caja[] {
+  const n = (m: MuroNave) => (conNichos ? vanosNichos(m) : []);
+  const puerta: Vano = { a0: CINE.puerta.z0, a1: CINE.puerta.z1, y0: 0, y1: CINE.puerta.alto };
+  /** El muro derecho va en dos hojas: los nichos solo calan la de dentro, para no asomar al cine. */
+  const hoja = 0.26;
   return [
     caja([-X - P, -0.2, -Z - P], [X + P, 0, Z + P], 'suelo'),
     caja([-X, E - MEDIDAS.grosorForjado, -Z], [X, E, ZE], 'tarima'),
     caja([-X - P, 0, -Z - P], [X + P, HM, -Z], 'pared'),
-    caja([-X - P, 0, Z], [X + P, HM, Z + P], 'pared'),
-    caja([-X - P, 0, -Z], [-X, HM, Z], 'pared'),
-    // Pared derecha, con el arco de entrada a la sala de cine.
-    caja([X, 0, -Z], [X + P, HM, CINE.puerta.z0], 'pared'),
-    caja([X, 0, CINE.puerta.z1], [X + P, HM, Z], 'pared'),
-    caja([X, CINE.puerta.alto, CINE.puerta.z0], [X + P, HM, CINE.puerta.z1], 'pared'),
+    ...muro('x', Z, Z + P, -X - P, X + P, HM, n('entrada')),
+    // Pared izquierda, con el arco del ábside.
+    ...muro('z', -X - P, -X, -Z, Z, HM, [vanoHornacina(ABSIDE), ...n('izquierdo')]),
+    // Pared derecha, con el arco de entrada a la sala de cine y el de la exedra.
+    ...muro('z', X, X + hoja, -Z, Z, HM, [puerta, vanoHornacina(EXEDRA), ...n('derecho')]),
+    ...muro('z', X + hoja, X + P, -Z, Z, HM, [puerta, vanoHornacina(EXEDRA)]),
     // Sala de cine.
     caja([X + P, -0.2, CINE.z0 - P], [CINE.x1 + P, 0, CINE.z1 + P], 'suelo'),
     caja([X + P, CINE.alto, CINE.z0 - P], [CINE.x1 + P, CINE.alto + 0.2, CINE.z1 + P], 'techo'),
@@ -208,14 +322,20 @@ export function huecos(): Hueco[] {
     const sobra = hasta - desde - n * est.ancho;
     return Array.from({ length: n }, (_, i) => desde + sobra / 2 + est.ancho * (i + 0.5));
   };
+  // Donde el muro se abre (arcos del cine, del ábside y de la exedra, y nichos a mano) no cabe estantería.
+  const abierto: Record<'izquierdo' | 'derecho', [number, number][]> = {
+    izquierdo: [[ABSIDE.z - ABSIDE.radio, ABSIDE.z + ABSIDE.radio]],
+    derecho: [
+      [CINE.puerta.z0, CINE.puerta.z1],
+      [EXEDRA.z - EXEDRA.radio, EXEDRA.z + EXEDRA.radio],
+    ],
+  };
+  for (const n of nichos()) if (n.y < est.alto && (n.muro === 'izquierdo' || n.muro === 'derecho')) abierto[n.muro].push([n.a - n.ancho / 2, n.a + n.ancho / 2]);
+  const libre = (lado: 'izquierdo' | 'derecho', z: number) => !abierto[lado].some(([z0, z1]) => z + est.ancho / 2 > z0 + 1e-6 && z - est.ancho / 2 < z1 - 1e-6);
   // Planta baja
   for (const x of fila(-X + 0.5, X - 0.5)) out.push({ x, y: 0, z: -Z + m, rotY: 0, planta: 0, pared: 'fondo' });
-  for (const z of fila(-Z + 0.5, Z - 0.5)) out.push({ x: -X + m, y: 0, z, rotY: Math.PI / 2, planta: 0, pared: 'izquierda' });
-  for (const z of fila(-Z + 0.5, Z - 0.5)) {
-    // El arco de la sala de cine ocupa el sitio de una estantería.
-    if (z + est.ancho / 2 > CINE.puerta.z0 + 1e-6 && z - est.ancho / 2 < CINE.puerta.z1 - 1e-6) continue;
-    out.push({ x: X - m, y: 0, z, rotY: -Math.PI / 2, planta: 0, pared: 'derecha' });
-  }
+  for (const z of fila(-Z + 0.5, Z - 0.5)) if (libre('izquierdo', z)) out.push({ x: -X + m, y: 0, z, rotY: Math.PI / 2, planta: 0, pared: 'izquierda' });
+  for (const z of fila(-Z + 0.5, Z - 0.5)) if (libre('derecho', z)) out.push({ x: X - m, y: 0, z, rotY: -Math.PI / 2, planta: 0, pared: 'derecha' });
   for (const x of fila(-X + 1, X - 1)) out.push({ x, y: 0, z: Z - m, rotY: Math.PI, planta: 0, pared: 'frente' });
   // Entreplanta
   for (const x of fila(-X + 0.5, X - 0.5)) out.push({ x, y: E, z: -Z + m, rotY: 0, planta: 1, pared: 'fondo' });
@@ -328,7 +448,7 @@ export interface Mesa {
 
 export function mesas(): Mesa[] {
   return [
-    { x: -8.4, z: 4.6, ancho: 1, largo: 2.6, alto: 0.8 },
+    { x: -8.2, z: 0.3, ancho: 1, largo: 2.6, alto: 0.8 },
     { x: 8.2, z: 0.3, ancho: 1, largo: 2.6, alto: 0.8 },
   ];
 }
@@ -367,16 +487,18 @@ export function iluminacion(): { bronce: Caja[]; velas: Vela[]; luces: PuntoDeLu
   const b = (min: [number, number, number], max: [number, number, number]) => caja(min, max, 'barandilla');
 
   // Grandes lámparas de aro, colgadas de la bóveda con cadenas largas.
-  const colgantes: { x: number; y: number; z: number; r: number; n: number; r2?: number; n2?: number; luz: boolean }[] = [
+  const colgantes: { x: number; y: number; z: number; r: number; n: number; r2?: number; n2?: number; luz: boolean; techo?: number; intensidad?: number; distancia?: number }[] = [
     { x: 0, y: 10.5, z: 4.2, r: 2, n: 18, r2: 1.15, n2: 10, luz: true },
     { x: -8.8, y: 9.4, z: 4, r: 1.2, n: 12, luz: true },
     { x: 8.8, y: 9.4, z: 4, r: 1.2, n: 12, luz: true },
     { x: 0, y: 11.5, z: -6, r: 1.5, n: 14, r2: 0.85, n2: 8, luz: false },
+    // Lamparilla de la exedra, colgada de su media cúpula.
+    { x: X + P + 0.95, y: 2.45, z: EXEDRA.z, r: 0.38, n: 6, luz: true, techo: EXEDRA.jamba + Math.sqrt(EXEDRA.radio ** 2 - 0.95 ** 2), intensidad: 11, distancia: 9 },
   ];
   for (const l of colgantes) {
     const aros = [{ r: l.r, y: l.y, n: l.n }, ...(l.r2 && l.n2 ? [{ r: l.r2, y: l.y + 0.7, n: l.n2 }] : [])];
     const altoTirante = l.r * 0.9 + (l.r2 ? 0.7 : 0);
-    bronce.push(b([l.x - 0.02, l.y + altoTirante, l.z - 0.02], [l.x + 0.02, alturaBoveda(l.x), l.z + 0.02]));
+    bronce.push(b([l.x - 0.02, l.y + altoTirante, l.z - 0.02], [l.x + 0.02, l.techo ?? alturaBoveda(l.x), l.z + 0.02]));
     bronce.push(b([l.x - 0.09, l.y + altoTirante - 0.06, l.z - 0.09], [l.x + 0.09, l.y + altoTirante + 0.1, l.z + 0.09]));
     for (const aro of aros) {
       const seg = 24;
@@ -405,6 +527,8 @@ export function iluminacion(): { bronce: Caja[]; velas: Vela[]; luces: PuntoDeLu
     [-8.6, 0, -5.2], [8.6, 0, -5.2], [0, 0, -6.2],
     [-9.2, E, -3.0], [9.2, E, -3.0], [-3.4, E, -3.0], [3.4, E, -3.0],
     [13.4, 0, CINE.z0 + 0.7], [13.4, 0, CINE.z1 - 0.7],
+    // A los lados de la estatua del ábside.
+    [-X - P - 0.8, 0, ABSIDE.z - 2.6], [-X - P - 0.8, 0, ABSIDE.z + 2.6],
   ];
   for (const [x, y, z] of pies) {
     bronce.push(b([x - 0.16, y, z - 0.16], [x + 0.16, y + 0.04, z + 0.16]));
@@ -421,13 +545,15 @@ export function iluminacion(): { bronce: Caja[]; velas: Vela[]; luces: PuntoDeLu
 
   // Pocas luces de verdad (son lo caro de dibujar); las llamas son solo decoración.
   const luces: PuntoDeLuz[] = [
-    ...colgantes.filter((l) => l.luz).map((l): PuntoDeLuz => ({ pos: [l.x, l.y - 0.4, l.z], intensidad: (l.n + (l.n2 ?? 0)) * 7, distancia: 30 })),
+    ...colgantes.filter((l) => l.luz).map((l): PuntoDeLuz => ({ pos: [l.x, l.y - 0.4, l.z], intensidad: l.intensidad ?? (l.n + (l.n2 ?? 0)) * 7, distancia: l.distancia ?? 30 })),
     { pos: [-6.5, 2.7, -5.6], intensidad: 18, distancia: 11 },
     { pos: [6.5, 2.7, -5.6], intensidad: 18, distancia: 11 },
     { pos: [0, 2.7, -6.8], intensidad: 12, distancia: 10 },
     { pos: [-6, 6.5, -4.6], intensidad: 14, distancia: 12 },
     { pos: [6, 6.5, -4.6], intensidad: 14, distancia: 12 },
     { pos: [14.2, 2.6, (CINE.z0 + CINE.z1) / 2], intensidad: 7, distancia: 12 },
+    { pos: [-X - P - 0.8, 2, ABSIDE.z - 2.6], intensidad: 15, distancia: 11 },
+    { pos: [-X - P - 0.8, 2, ABSIDE.z + 2.6], intensidad: 15, distancia: 11 },
   ];
   return { bronce, velas, luces, colision };
 }
@@ -445,13 +571,99 @@ export function rollos(): { pos: [number, number, number]; largo: number; radio:
     out.push({ pos: [t.x - 0.2, t.alto + 0.03, t.z + (k ? 0.5 : -0.5)], largo: 0.3, radio: 0.03, rotY: 0.7 });
     out.push({ pos: [t.x + 0.1, t.alto + 0.03, t.z + (k ? 0.85 : -0.85)], largo: 0.32, radio: 0.03, rotY: -0.4 });
   });
+  // Los nichos del muro, llenos: rollos apilados con la boca hacia la sala.
+  let semilla = 0;
+  const azar = () => {
+    const v = Math.sin(++semilla * 127.1 + 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  for (const n of nichos()) {
+    const largo = Math.min(n.fondo - 0.06, 0.34);
+    const lz = -n.fondo + 0.03 + largo / 2;
+    const rotY = n.muro === 'izquierdo' || n.muro === 'derecho' ? 0 : Math.PI / 2;
+    for (let i = 0; i <= n.baldas; i++) {
+      const base = (i * n.alto) / (n.baldas + 1) + (i ? 0.02 : 0);
+      const r = 0.06 + azar() * 0.02;
+      const porFila = Math.floor((n.ancho - 0.08) / (2 * r));
+      const filas = 2 + Math.floor(azar() * 2);
+      for (let f = 0; f < filas; f++) {
+        const cuantos = porFila - f;
+        for (let j = 0; j < cuantos; j++) {
+          // En la fila de arriba falta alguno: los que se han llevado a leer.
+          if (f === filas - 1 && azar() < 0.2) continue;
+          const lx = (j - (cuantos - 1) / 2) * 2 * r;
+          const pos = enMuro(n.muro, n.a, n.y, [lx, base + r + f * r * 1.732, lz], [lx, base + r + f * r * 1.732, lz], 'madera').centro;
+          out.push({ pos, largo: largo * (0.86 + azar() * 0.14), radio: r - 0.003, rotY });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** Marco de mármol, cajón del fondo y baldas de cada nicho. Solo se ven: la colisión usa el muro macizo. */
+export function cajasNichos(): Caja[] {
+  const out: Caja[] = [];
+  for (const n of nichos()) {
+    const w = n.ancho / 2;
+    const c = (min: [number, number, number], max: [number, number, number], mat: Material) => out.push(enMuro(n.muro, n.a, n.y, min, max, mat));
+    // Si el nicho es más hondo que el muro, sus paredes siguen por detrás.
+    if (n.fondo > P) {
+      c([-w - 0.05, -0.05, -n.fondo - 0.05], [w + 0.05, n.alto + 0.05, -n.fondo], 'pared');
+      c([-w - 0.05, -0.05, -n.fondo], [-w, n.alto + 0.05, -P], 'pared');
+      c([w, -0.05, -n.fondo], [w + 0.05, n.alto + 0.05, -P], 'pared');
+      c([-w, -0.05, -n.fondo], [w, 0, -P], 'pared');
+      c([-w, n.alto, -n.fondo], [w, n.alto + 0.05, -P], 'pared');
+    }
+    // Marco: alféizar, dintel y jambas.
+    c([-w - 0.14, -0.1, -0.03], [w + 0.14, 0, 0.1], 'peldano');
+    c([-w - 0.14, n.alto, -0.03], [w + 0.14, n.alto + 0.13, 0.08], 'peldano');
+    c([-w - 0.09, 0, -0.03], [-w, n.alto, 0.05], 'peldano');
+    c([w, 0, -0.03], [w + 0.09, n.alto, 0.05], 'peldano');
+    for (let i = 1; i <= n.baldas; i++) {
+      const y = (i * n.alto) / (n.baldas + 1);
+      c([-w, y - 0.02, -n.fondo], [w, y + 0.02, -0.03], 'maderaOscura');
+    }
+  }
+  return out;
+}
+
+/** Lo sólido del ábside y de la exedra: muro curvo (a tramos), banco corrido y pedestal de la estatua. */
+export function colisionHornacinas(): Caja[] {
+  const out: Caja[] = [];
+  const arco = (h: Hornacina, radio: number, grosor: number, alto: number, n: number, material: Material) => {
+    const [cx, cz] = centroHornacina(h);
+    for (let i = 0; i < n; i++) {
+      const t = -Math.PI / 2 + ((i + 0.5) / n) * Math.PI;
+      out.push({
+        centro: [cx + h.lado * Math.cos(t) * radio, alto / 2, cz + Math.sin(t) * radio],
+        tamano: [grosor, alto, 2 * (radio + grosor / 2) * Math.tan(Math.PI / (2 * n)) + 0.02],
+        // El grosor (eje X de la caja) apunta hacia fuera del semicírculo.
+        rotY: Math.atan2(-Math.sin(t), h.lado * Math.cos(t)),
+        material,
+      });
+    }
+  };
+  // El suelo de cada nicho (el de la nave se acaba en el muro).
+  for (const h of [ABSIDE, EXEDRA]) {
+    const [cx, cz] = centroHornacina(h);
+    const x1 = cx + h.lado * (h.radio + 0.3);
+    out.push(caja([Math.min(cx, x1), -0.2, cz - h.radio - 0.3], [Math.max(cx, x1), 0, cz + h.radio + 0.3], 'suelo'));
+  }
+  arco(ABSIDE, ABSIDE.radio + 0.15, 0.3, 3.2, 12, 'pared');
+  arco(EXEDRA, EXEDRA.radio + 0.15, 0.3, 3.2, 8, 'pared');
+  arco(EXEDRA, EXEDRA.radio - BANCO_EXEDRA.fondo / 2, BANCO_EXEDRA.fondo, BANCO_EXEDRA.alto, 8, 'peldano');
+  const [cx, cz] = centroHornacina(ABSIDE);
+  // Pedestal redondo: cuatro cajas cruzadas que juntas hacen un octógono.
+  const r = PEDESTAL_ABSIDE.radio + 0.1;
+  for (let i = 0; i < 4; i++) out.push({ centro: [cx + ABSIDE.lado * PEDESTAL_ABSIDE.dentro, 1.5, cz], tamano: [2 * r, 3, 2 * r * Math.tan(Math.PI / 8)], rotY: (i * Math.PI) / 4, material: 'peldano' });
   return out;
 }
 
 // ---------------------------------------------------------------------------
 // Adornos: estatuas, bustos y vasijas (modelos de public/modelos) y ánforas.
 
-export type Modelo = 'gothic_statue' | 'marble_bust_01' | 'horse_head' | 'antique_ceramic_vase_01' | 'brass_vase_01' | 'ceramic_pot';
+export type Modelo = 'gothic_statue' | 'lion_head' | 'marble_bust_01' | 'horse_head' | 'antique_ceramic_vase_01' | 'brass_vase_01' | 'ceramic_pot';
 
 export interface Pieza {
   modelo: Modelo;
@@ -460,6 +672,8 @@ export interface Pieza {
   rotY: number;
   /** Altura a la que se escala (m). Sin indicar, tamaño original. */
   alto?: number;
+  /** Pieza muy ampliada: usa las texturas de más detalle. */
+  detalle?: boolean;
 }
 
 export interface Anfora {
@@ -482,14 +696,18 @@ export function adornos(): { piezas: Pieza[]; anforas: Anfora[]; pedestales: Caj
     piezas.push({ modelo, pos: [x, altoPedestal, z], rotY, alto });
     colision.push({ centro: [x, 1.2, z], tamano: [lado + 0.16, 2.4, lado + 0.16], material: 'peldano' });
   };
-  // Dos estatuas guardan el arranque de la escalera, mirando a quien entra.
-  sobrePedestal('gothic_statue', -3.4, 4.3, 0, 0.5, 0.95);
-  sobrePedestal('gothic_statue', 3.4, 4.3, 0, 0.5, 0.95);
-  // Bustos entre las columnas grandes, mirando al pasillo central.
-  sobrePedestal('marble_bust_01', -5.5, 4.1, Math.PI / 2, 1.2, 0.46, 0.72);
-  sobrePedestal('marble_bust_01', 5.5, 4.1, -Math.PI / 2, 1.2, 0.46, 0.72);
+  // Dos leones guardan el arranque de la escalera, mirando a quien entra.
+  sobrePedestal('lion_head', -3.4, 4.3, 0, 1.15, 0.72, 0.95);
+  sobrePedestal('lion_head', 3.4, 4.3, 0, 1.15, 0.72, 0.95);
+  // La estatua grande preside el ábside desde su pedestal redondo, mirando a la nave.
+  const [ax, az] = centroHornacina(ABSIDE);
+  piezas.push({ modelo: 'gothic_statue', pos: [ax + ABSIDE.lado * PEDESTAL_ABSIDE.dentro, PEDESTAL_ABSIDE.alto, az], rotY: (-ABSIDE.lado * Math.PI) / 2, alto: 3.8, detalle: true });
+  // Bustos delante de las columnas grandes, mirando al pasillo central. El paso entre
+  // columnas queda libre: es el eje que cruza la nave, del ábside al arco del cine.
+  sobrePedestal('marble_bust_01', -5.5, 8.1, Math.PI / 2, 1.2, 0.46, 0.72);
+  sobrePedestal('marble_bust_01', 5.5, 8.1, -Math.PI / 2, 1.2, 0.46, 0.72);
   // Cabezas de caballo en los laterales.
-  sobrePedestal('horse_head', -8.6, 1.2, Math.PI / 2, 1.1, 0.46, 0.62);
+  sobrePedestal('horse_head', -8.6, 6.6, Math.PI / 2, 1.1, 0.46, 0.62);
   sobrePedestal('horse_head', 8.6, 6.6, -Math.PI / 2, 1.1, 0.46, 0.62);
   // Bustos en la entreplanta, junto a la barandilla.
   const ye = MEDIDAS.alturaEntreplanta;
@@ -522,7 +740,7 @@ export function adornos(): { piezas: Pieza[]; anforas: Anfora[]; pedestales: Caj
     [1.72, -0.7, 1.05],
     [-11.25, -9.25, 1.15],
     [11.25, -9.25, 1.15],
-    [-11.2, 9.25, 1.1],
+    [-11.45, 9.7, 1.1],
     [11.2, 9.25, 1.1],
     [10.9, -1.3, 1],
     [10.5, -0.95, 0.8],
@@ -558,7 +776,7 @@ export function taller(): { piezas: Colocada[]; cajas: Caja[]; colision: Caja[] 
   }
   // Esferas armilares sobre una grada de mármol.
   for (const [x, z] of [
-    [-8.6, 7.3],
+    [-8.6, 8.5],
     [8.6, 8.5],
   ]) {
     cajas.push({ centro: [x, 0.07, z], tamano: [0.95, 0.14, 0.95], material: 'peldano' }, { centro: [x, 0.19, z], tamano: [0.76, 0.1, 0.76], material: 'peldano' });
@@ -571,8 +789,8 @@ export function taller(): { piezas: Colocada[]; cajas: Caja[]; colision: Caja[] 
     colision.push({ centro: [lado * 2.9, 0.7, 8.1], tamano: [0.6, 1.4, 0.7], material: 'madera' });
   }
   // Escaleras de mano apoyadas en las estanterías (el modelo se inclina hacia -Z).
-  piezas.push({ modelo: 'escalera', pos: [-3, 0, -8.96], rotY: 0, escala: 0.8 }, { modelo: 'escalera', pos: [-10.96, 0, 1], rotY: Math.PI / 2, escala: 0.8 }, { modelo: 'escalera', pos: [7, 0, 8.96], rotY: Math.PI, escala: 0.8 });
-  colision.push({ centro: [-3, 0.6, -9.2], tamano: [0.6, 1.2, 0.6], material: 'madera' }, { centro: [-11.2, 0.6, 1], tamano: [0.6, 1.2, 0.6], material: 'madera' }, { centro: [7, 0.6, 9.2], tamano: [0.6, 1.2, 0.6], material: 'madera' });
+  piezas.push({ modelo: 'escalera', pos: [-3, 0, -8.96], rotY: 0, escala: 0.8 }, { modelo: 'escalera', pos: [-10.96, 0, -4], rotY: Math.PI / 2, escala: 0.8 }, { modelo: 'escalera', pos: [7, 0, 8.96], rotY: Math.PI, escala: 0.8 });
+  colision.push({ centro: [-3, 0.6, -9.2], tamano: [0.6, 1.2, 0.6], material: 'madera' }, { centro: [-11.2, 0.6, -4], tamano: [0.6, 1.2, 0.6], material: 'madera' }, { centro: [7, 0.6, 9.2], tamano: [0.6, 1.2, 0.6], material: 'madera' });
   // Capiteles de palma sobre las cuatro columnas gigantes.
   for (const c of columnas()) if (c.radio >= 0.8) piezas.push({ modelo: 'capitel', pos: [c.x, c.alto - 2.35, c.z], rotY: 0 });
   return { piezas, cajas, colision };

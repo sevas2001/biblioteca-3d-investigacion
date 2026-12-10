@@ -839,3 +839,159 @@ export function medallon(): CanvasTexture {
   t.anisotropy = 8;
   return t;
 }
+
+/**
+ * Mosaico de la media cúpula del ábside, visto de frente: cielo azul de
+ * teselas con estrellas de oro, un sol detrás de la estatua y una cenefa
+ * dorada en el borde. `dorado` marca lo que es oro, para que brille un poco.
+ */
+export function mosaicoAbside(): { map: CanvasTexture; dorado: CanvasTexture } {
+  const W = 1024;
+  const H = 512;
+  const [c, ctx] = lienzo(W, H);
+  const [cd, d] = lienzo(W, H);
+  const r = azar(311);
+  const cx = W / 2;
+  const R = W / 2;
+  const cielo = ctx.createRadialGradient(cx, H, 0, cx, H, R);
+  cielo.addColorStop(0, '#1b3277');
+  cielo.addColorStop(0.6, '#12235a');
+  cielo.addColorStop(1, '#0a1436');
+  ctx.fillStyle = cielo;
+  ctx.fillRect(0, 0, W, H);
+  d.fillStyle = '#000';
+  d.fillRect(0, 0, W, H);
+  /** Dibuja lo mismo en el color y en la máscara de oro. */
+  const oro = (pintar: (g: CanvasRenderingContext2D, color: string) => void, tono = '#d9a93c') => {
+    pintar(ctx, tono);
+    pintar(d, '#ffffff');
+  };
+  const estrella = (x: number, y: number, tam: number) =>
+    oro((g, color) => {
+      g.fillStyle = color;
+      g.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const rr = i % 2 ? tam * 0.38 : tam;
+        g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      }
+      g.fill();
+    });
+  // El sol queda detrás de la cabeza de la estatua, como un nimbo.
+  const sy = H - R * 0.5;
+  // Estrellas en arcos concéntricos, más pequeñas hacia el borde; ninguna encima del sol.
+  for (let k = 0; k < 8; k++) {
+    const radio = R * (0.16 + k * 0.094);
+    const n = 5 + k * 4;
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * ((i + 0.5 + (k % 2) * 0.5) / n);
+      const x = cx + Math.cos(a) * radio;
+      const y = H - Math.sin(a) * radio;
+      if (Math.hypot(x - cx, y - sy) > R * 0.33) estrella(x, y, 9.5 - k * 0.6 + r() * 2);
+    }
+  }
+  oro((g, color) => {
+    g.strokeStyle = color;
+    g.lineCap = 'round';
+    for (let i = 0; i < 32; i++) {
+      const a = Math.PI * 2 * (i / 32);
+      const largo = i % 2 ? 0.21 : 0.27;
+      g.lineWidth = i % 2 ? 4 : 7;
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a) * R * 0.145, sy - Math.sin(a) * R * 0.145);
+      g.lineTo(cx + Math.cos(a) * R * largo, sy - Math.sin(a) * R * largo);
+      g.stroke();
+    }
+    g.lineWidth = 6;
+    g.beginPath();
+    g.arc(cx, sy, R * 0.12, 0, Math.PI * 2);
+    g.stroke();
+  }, '#e3b548');
+  // Cenefa del borde: dos filetes y una fila de rombos.
+  oro((g, color) => {
+    g.strokeStyle = color;
+    g.lineWidth = 7;
+    for (const rr of [0.985, 0.9]) {
+      g.beginPath();
+      g.arc(cx, H, R * rr, Math.PI, 0);
+      g.stroke();
+    }
+    g.fillStyle = color;
+    for (let i = 0; i < 44; i++) {
+      const a = Math.PI * ((i + 0.5) / 44);
+      const x = cx + Math.cos(a) * R * 0.943;
+      const y = H - Math.sin(a) * R * 0.943;
+      g.save();
+      g.translate(x, y);
+      g.rotate(-a);
+      g.beginPath();
+      g.moveTo(0, -11);
+      g.lineTo(9, 0);
+      g.lineTo(0, 11);
+      g.lineTo(-9, 0);
+      g.fill();
+      g.restore();
+    }
+  });
+  // Teselas: una retícula fina y algo de grano, para que no parezca pintura lisa.
+  ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 7) (ctx.beginPath(), ctx.moveTo(x + 0.5, 0), ctx.lineTo(x + 0.5, H), ctx.stroke());
+  for (let y = 0; y < H; y += 7) (ctx.beginPath(), ctx.moveTo(0, y + 0.5), ctx.lineTo(W, y + 0.5), ctx.stroke());
+  grano(ctx, r, W, H, 14000, 0.16, 3);
+  const map = new CanvasTexture(c);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 8;
+  const dorado = new CanvasTexture(cd);
+  dorado.colorSpace = SRGBColorSpace;
+  return { map, dorado };
+}
+
+/** Venera de la exedra, vista de frente: gallones de estuco que salen en abanico de la cornisa. */
+export function venera(): Par {
+  const W = 512;
+  const H = 256;
+  const [c, ctx] = lienzo(W, H);
+  const [cb, b] = lienzo(W, H);
+  const r = azar(419);
+  ctx.fillStyle = '#c9b792';
+  ctx.fillRect(0, 0, W, H);
+  b.fillStyle = gris(128);
+  b.fillRect(0, 0, W, H);
+  const cx = W / 2;
+  const R = W / 2;
+  const gallones = 13;
+  for (let i = 0; i < gallones; i++) {
+    const a0 = Math.PI * (i / gallones);
+    const a1 = Math.PI * ((i + 1) / gallones);
+    const pasos = 10;
+    for (let k = 0; k < pasos; k++) {
+      // Cada gallón es una media caña: claro en el lomo, oscuro en las juntas.
+      const f = Math.sin(((k + 0.5) / pasos) * Math.PI);
+      const cuña = (g: CanvasRenderingContext2D, estilo: string) => {
+        g.fillStyle = estilo;
+        g.beginPath();
+        g.moveTo(cx, H);
+        g.arc(cx, H, R * 1.02, -(a0 + ((a1 - a0) * k) / pasos), -(a0 + ((a1 - a0) * (k + 1)) / pasos) - 0.004, true);
+        g.fill();
+      };
+      cuña(ctx, hsl(38, 30, 46 + f * 26));
+      cuña(b, gris(Math.round(30 + f * 220)));
+    }
+  }
+  // La charnela de la concha, abajo en el centro.
+  for (const [g, estilo] of [
+    [ctx, '#b29a6c'],
+    [b, gris(235)],
+  ] as const) {
+    g.fillStyle = estilo;
+    g.beginPath();
+    g.arc(cx, H, R * 0.13, Math.PI, 0);
+    g.fill();
+  }
+  grano(ctx, r, W, H, 5000, 0.1, 2);
+  const map = new CanvasTexture(c);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 8;
+  return { map, bump: new CanvasTexture(cb) };
+}
