@@ -6,6 +6,7 @@
  * - GET  /api/archivo/:id      → contenido de un archivo del catálogo, buscado por id.
  * - GET  /api/carpetas         → carpetas configuradas.
  * - GET  /api/colocacion       → libros cambiados de estante a mano.
+ * - /api/jellyfin…             → conexión con un servidor Jellyfin para el cine (ver jellyfin.ts).
  * - GET  /api/eventos          → avisos en directo (Server-Sent Events): «catalogo» cuando cambian los archivos.
  * Cambios (solo desde la propia página, ver `peticionPropia`):
  * - POST /api/carpetas         → { ruta } añade una carpeta y regenera el catálogo.
@@ -29,6 +30,7 @@ import { createReadStream, type FSWatcher, promises as fs, watch } from 'node:fs
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import type { Connect, Plugin } from 'vite';
+import { crearJellyfin, ErrorJellyfin } from './jellyfin.ts';
 import { guardarConfig, IGNORAR_ARCHIVOS, IGNORAR_CARPETAS, leerConfig, motivoRechazo, regenerarDesdeConfig } from '../scripts/catalogo-lib.mjs';
 import type { Catalogo, Elemento } from '../src/catalogo/esquema.ts';
 import { validarCatalogo } from '../src/catalogo/esquema.ts';
@@ -177,6 +179,8 @@ export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = 
       throw new ErrorPeticion(400, 'El cuerpo no es JSON válido.');
     }
   }
+
+  const jellyfin = crearJellyfin(raizProyecto, { enviarJson, leerCuerpo });
 
   /** Los cambios de configuración van de uno en uno. */
   function enCola<T>(tarea: () => Promise<T>): Promise<T> {
@@ -384,6 +388,7 @@ export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = 
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (!url.pathname.startsWith('/api/')) return next();
     (async () => {
+      if (await jellyfin.manejar(req, res, url, peticionPropia(req))) return;
       if (req.method === 'POST') return cambios(req, res, url.pathname);
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new ErrorPeticion(405, 'Método no permitido.');
       if (url.pathname === '/api/catalogo') {
@@ -403,7 +408,7 @@ export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = 
       throw new ErrorPeticion(404, 'Ruta desconocida.');
     })().catch((e: unknown) => {
       if (res.headersSent) return res.destroy();
-      if (e instanceof ErrorPeticion) return enviarJson(res, e.codigo, { error: e.message });
+      if (e instanceof ErrorPeticion || e instanceof ErrorJellyfin) return enviarJson(res, e.codigo, { error: e.message });
       enviarJson(res, 500, { error: e instanceof Error ? e.message : String(e) });
     });
   };

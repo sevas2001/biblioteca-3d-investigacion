@@ -12,6 +12,8 @@ export type Vista = 'portada' | 'paseo' | 'lista';
 export interface EstadoCine {
   /** Elemento del catálogo que se proyecta. */
   indice: number | null;
+  /** Película de Jellyfin que se proyecta (entonces `indice` es null). */
+  jellyfin?: { id: string; nombre: string; convertida: boolean } | null;
   estado: 'vacio' | 'cargando' | 'reproduciendo' | 'pausa' | 'terminado' | 'error';
   error?: string;
   duracion: number;

@@ -36,7 +36,8 @@ export function Cine() {
 
   // Si al cambiar el catálogo la película en pantalla ya no está (estado.ts la busca por su id), se apaga el proyector.
   useEffect(() => {
-    if (useEstado.getState().cine.indice === null && video.getAttribute('src')) detener();
+    const c = useEstado.getState().cine;
+    if (c.indice === null && !c.jellyfin && video.getAttribute('src')) detener();
   }, [catalogo, video]);
   useEffect(() => () => textura.dispose(), [textura]);
 

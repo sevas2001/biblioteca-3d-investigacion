@@ -9,3 +9,5 @@ catalogo/*.json
 biblioteca.config.json
 # Qué libros se han cambiado de estante a mano (ids de archivos privados).
 biblioteca.colocacion.json
+# Sesión con el servidor Jellyfin: contiene la llave de acceso. Nunca se sube.
+biblioteca.jellyfin.json

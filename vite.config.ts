@@ -9,7 +9,7 @@ export default defineConfig({
     host: 'localhost',
     port: 5180,
     strictPort: true,
-    watch: { ignored: ['**/catalogo/**', '**/biblioteca.config.json', '**/biblioteca.colocacion.json'] },
+    watch: { ignored: ['**/catalogo/**', '**/biblioteca.config.json', '**/biblioteca.colocacion.json', '**/biblioteca.jellyfin.json'] },
   },
   preview: { host: 'localhost', port: 5181, strictPort: true },
   test: { environment: 'node' },

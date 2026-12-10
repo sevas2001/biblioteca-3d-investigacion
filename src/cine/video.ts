@@ -2,9 +2,12 @@
  * El proyector: un único elemento <video> oculto. La pantalla del cine lo
  * muestra con una THREE.VideoTexture (ver escena/Cine.tsx).
  *
- * Hoy la fuente son archivos locales servidos por /api/archivo/:id. Cuando se
- * conecte Jellyfin, aquí es donde entrará hls.js para las listas .m3u8.
+ * Hay dos fuentes: archivos locales (/api/archivo/:id) y películas de un
+ * servidor Jellyfin (/api/jellyfin/video/:id, ver servidor/jellyfin.ts). De
+ * Jellyfin se pide primero el archivo original; si el navegador no sabe
+ * leerlo, se pide una vez la versión que convierte el propio servidor.
  */
+import type { Pelicula } from './jellyfin';
 import { resolverTipo } from '../catalogo/tiposArchivo';
 import { useEstado } from '../estado';
 
@@ -38,7 +41,16 @@ export function obtenerVideo(): HTMLVideoElement {
   v.addEventListener('loadedmetadata', () => cine({ duracion: v.duration, proporcion: v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9 }));
   v.addEventListener('error', () => {
     if (!v.getAttribute('src')) return;
-    cine({ estado: 'error', error: MENSAJES[v.error?.code ?? 0] ?? 'No se pudo reproducir.' });
+    const codigo = v.error?.code ?? 0;
+    const j = useEstado.getState().cine.jellyfin;
+    // Formato que el navegador no entiende: segundo intento con el vídeo convertido por Jellyfin.
+    if (j && !j.convertida && (codigo === 3 || codigo === 4)) {
+      cine({ jellyfin: { ...j, convertida: true }, estado: 'cargando', error: undefined });
+      v.src = `/api/jellyfin/video/${j.id}?convertir=1`;
+      void v.play().catch(() => {});
+      return;
+    }
+    cine({ estado: 'error', error: j && codigo === 4 ? 'No se pudo reproducir: ni el archivo original ni la versión convertida por Jellyfin.' : (MENSAJES[codigo] ?? 'No se pudo reproducir.') });
   });
   video = v;
   return v;
@@ -55,21 +67,32 @@ export function videosDelCatalogo(): number[] {
   return out;
 }
 
-/** Empieza a proyectar un elemento del catálogo. Debe llamarse desde un clic o una tecla. */
-export function proyectar(indice: number) {
-  const s = useEstado.getState();
-  const el = s.catalogo?.elementos[indice];
-  if (!el || s.origen === 'ejemplo') return;
+/** Pone una dirección en el proyector y arranca. */
+function arrancar(src: string) {
   const v = obtenerVideo();
-  cine({ indice, estado: 'cargando', error: undefined, duracion: 0 });
-  v.src = `/api/archivo/${el.id}`;
-  v.muted = s.cine.silencio;
+  v.src = src;
+  v.muted = useEstado.getState().cine.silencio;
   v.play().catch((e: unknown) => {
     // AbortError: se cambió de vídeo antes de empezar; no es un fallo.
     if (e instanceof DOMException && e.name === 'AbortError') return;
     if (e instanceof DOMException && e.name === 'NotAllowedError') cine({ estado: 'pausa', error: 'El navegador pide un clic para empezar: pulsa Reanudar.' });
     // Los errores de formato llegan por el evento "error".
   });
+}
+
+/** Empieza a proyectar un elemento del catálogo. Debe llamarse desde un clic o una tecla. */
+export function proyectar(indice: number) {
+  const s = useEstado.getState();
+  const el = s.catalogo?.elementos[indice];
+  if (!el || s.origen === 'ejemplo') return;
+  cine({ indice, jellyfin: null, estado: 'cargando', error: undefined, duracion: 0 });
+  arrancar(`/api/archivo/${el.id}`);
+}
+
+/** Empieza a proyectar una película del servidor Jellyfin conectado. Debe llamarse desde un clic o una tecla. */
+export function proyectarJellyfin(p: Pelicula) {
+  cine({ indice: null, jellyfin: { id: p.id, nombre: p.nombre, convertida: false }, estado: 'cargando', error: undefined, duracion: 0 });
+  arrancar(`/api/jellyfin/video/${p.id}`);
 }
 
 export function alternarPausa() {
@@ -97,7 +120,7 @@ export function detener() {
   video.pause();
   video.removeAttribute('src');
   video.load();
-  cine({ indice: null, estado: 'vacio', error: undefined, duracion: 0 });
+  cine({ indice: null, jellyfin: null, estado: 'vacio', error: undefined, duracion: 0 });
 }
 
 export function ponerVolumen(volumen: number) {

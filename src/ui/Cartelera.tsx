@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { alternarPausa, alternarSilencio, detener, irA, obtenerVideo, ponerVolumen, proyectar, saltar, tiempoLegible, videosDelCatalogo } from '../cine/video';
 import { useEstado } from '../estado';
+import { CarteleraJellyfin } from './CarteleraJellyfin';
 import { tamanoLegible } from './formato';
 
 const ESTADO: Record<string, string> = {
@@ -38,7 +39,7 @@ export function Cartelera() {
   }, []);
 
   if (!catalogo) return null;
-  const actual = cine.indice !== null ? catalogo.elementos[cine.indice] : undefined;
+  const actual = cine.jellyfin ?? (cine.indice !== null ? catalogo.elementos[cine.indice] : undefined);
   const filtro = texto.trim().toLowerCase();
   const visibles = videos.filter((i) => !filtro || catalogo.elementos[i].rutaRelativa.toLowerCase().includes(filtro));
 
@@ -62,6 +63,7 @@ export function Cartelera() {
               <h3 id="t-ahora">En pantalla</h3>
               <p>
                 <strong>{actual.nombre}</strong> · <span role="status">{ESTADO[cine.estado]}</span>
+                {cine.jellyfin ? (cine.jellyfin.convertida ? ' · Jellyfin, convertido por el servidor' : ' · Jellyfin') : ''}
               </p>
               {cine.error && (
                 <p className="error" role="alert">
@@ -126,6 +128,7 @@ export function Cartelera() {
               </>
             )}
           </section>
+          <CarteleraJellyfin />
         </div>
         <footer className="ficha-pie">
           <span className="nota atajos">

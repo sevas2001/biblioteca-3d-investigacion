@@ -106,3 +106,6 @@ button.mas { margin-top: 1rem; }
 
 .acciones.colocar { margin-top: 0.7rem; }
 .aviso-flotante { position: fixed; right: 14px; top: 14px; background: rgba(20, 14, 9, 0.85); color: var(--papel); border-left: 3px solid var(--oro); padding: 0.45em 0.9em; border-radius: 6px; z-index: 12; pointer-events: none; }
+.jellyfin-form { display: grid; gap: 0.55rem; max-width: 420px; }
+.jellyfin-form label { display: grid; gap: 0.2rem; color: var(--suave); font-size: 0.9em; }
+.jellyfin-form .nota, .jellyfin-form .aviso { margin: 0; }

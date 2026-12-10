@@ -60,7 +60,7 @@ function Reticula() {
       </>
     );
   const el = mirando !== null ? catalogo?.elementos[mirando] : undefined;
-  const pelicula = cine.indice !== null ? catalogo?.elementos[cine.indice] : undefined;
+  const pelicula = cine.jellyfin ?? (cine.indice !== null ? catalogo?.elementos[cine.indice] : undefined);
   return (
     <>
       <div className={`reticula${el || mirandoPantalla ? ' activa' : ''}`} aria-hidden="true" />
