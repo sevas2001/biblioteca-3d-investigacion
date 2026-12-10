@@ -76,7 +76,7 @@ No fallaba el visor. La biblioteca estaba mostrando el **catálogo de ejemplo** 
 
 1. **Carpetas desde la portada.** Panel «Tus carpetas» con selector nativo de Windows (lo abre el servidor local con un comando fijo de PowerShell), campo para pegar la ruta, Quitar y Actualizar. Se guardan en `biblioteca.config.json` (ignorado por git). Se rechazan rutas relativas, inexistentes y raíces de unidad (`C:\`).
 2. **Las peticiones que cambian algo** (`POST`) exigen venir de la propia página (cabecera `Origin`) y en JSON, para que otra web abierta en el navegador no pueda tocar tus carpetas.
-3. **Carpeta de prueba para el cine:** `C:\Users\sevas\Videos` (dijiste «usa los que quieras»). Quedó configurada; se quita desde la portada.
+3. **Carpeta de prueba para el cine:** tu carpeta Vídeos de Windows (dijiste «usa los que quieras»). Quedó configurada; se quita desde la portada.
 4. **Cine:** un `<video>` oculto + `THREE.VideoTexture`, como se decidió en la investigación. Sin hls.js (llegará con Jellyfin; el sitio está señalado en `src/cine/video.ts`). La sala es una habitación nueva tras un arco en la pared derecha; por eso se quitó una estantería.
 5. **El sonido** suena pleno dentro de la sala y se atenúa al alejarse (no es audio posicional real, solo volumen según la distancia).
 6. **Aspecto sin Blender ni recursos externos.** Todo es procedural: texturas pintadas con canvas al arrancar (losas, sillares, madera, artesonado, mármol, cuero de los lomos con filetes dorados), columnas torneadas con capitel de palma, lámparas de aro, candelabros, mesas con rollos de papiro.
@@ -86,7 +86,7 @@ No fallaba el visor. La biblioteca estaba mostrando el **catálogo de ejemplo** 
 ## Comprobado (navegador del panel de Claude)
 
 - `npm run build` sin errores y `npm test` con 27 pruebas correctas.
-- Añadir `C:\Users\sevas\Videos` desde la portada: 6 archivos reales; los 6 vídeos se ven en la ficha (3 MKV y 3 MP4).
+- Añadir tu carpeta Vídeos de Windows desde la portada: 6 archivos reales; los 6 vídeos se ven en la ficha (3 MKV y 3 MP4).
 - Cine: entrar andando por el arco; apuntar a la pantalla + `E` abre la cartelera; proyectar un MP4 y un MKV (también desde la ficha); `P`, `,`, `.`, `M`; el volumen baja de 0,8 dentro a 0,08 en el vestíbulo y 0,05 en la entreplanta.
 - Tras el cambio de aspecto: subir la escalera, chocar con una columna, retícula y ficha de un libro siguen funcionando.
 - Medidas con 745 libros: 13–22 draw calls, unos 44.000 triángulos.
