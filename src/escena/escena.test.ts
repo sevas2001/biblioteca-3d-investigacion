@@ -4,7 +4,7 @@ import type { Catalogo, Elemento } from '../catalogo/esquema';
 import { validarCatalogo } from '../catalogo/esquema';
 import { accionesPara, resolverTipo } from '../catalogo/tiposArchivo';
 import { ANCHO_BALDA, baldaApuntada, claveHueco, type Colocacion, distribuir, medidasLibro } from './distribucion';
-import { aMundo, baseBalda, ABSIDE, type Caja, cajasNichos, centroHornacina, colisionHornacinas, estructura, EXEDRA, alturaEscaleraEn, huecos, MEDIDAS, nichos, peldanos, rampa, rollos } from './planos';
+import { aMundo, baseBalda, ABSIDE, type Caja, cajasNichos, centroHornacina, colisionHornacinas, estructura, EXEDRA, alturaEscaleraEn, huecos, MEDIDAS, nichos, peldanos, rampa, rollos, ALTO_CAPITEL, columnas, RADIO_CAPITEL, taller } from './planos';
 
 const ejemplo = JSON.parse(readFileSync(new URL('../../public/catalogo-ejemplo.json', import.meta.url), 'utf8')) as Catalogo;
 
@@ -291,5 +291,26 @@ describe('catálogo y tipos', () => {
     expect(exe).not.toContain('descargar');
     expect(exe).not.toContain('ver');
     expect(accionesPara(resolverTipo('mp4')).map((a) => a.id)).toContain('ver');
+  });
+});
+
+describe('columnas grandes', () => {
+  it('son más delgadas que el capitel original y dejan libre el pasillo central', () => {
+    const grandes = columnas().filter((c) => c.gigante);
+    expect(grandes).toHaveLength(4);
+    for (const c of grandes) {
+      expect(c.radio).toBeLessThan(RADIO_CAPITEL);
+      expect(Math.abs(c.x) - c.radio * 1.55).toBeGreaterThan(4);
+    }
+  });
+  it('cada una lleva su capitel encogido a su medida, rematando justo arriba', () => {
+    const capiteles = taller().piezas.filter((p) => p.modelo === 'capitel');
+    const grandes = columnas().filter((c) => c.gigante);
+    expect(capiteles).toHaveLength(grandes.length);
+    for (const c of grandes) {
+      const suyo = capiteles.find((p) => p.pos[0] === c.x && p.pos[2] === c.z)!;
+      expect(suyo.escala).toBeCloseTo(c.radio / RADIO_CAPITEL, 6);
+      expect(suyo.pos[1] + ALTO_CAPITEL * suyo.escala!).toBeCloseTo(c.alto, 6);
+    }
   });
 });

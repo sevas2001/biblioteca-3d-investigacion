@@ -426,14 +426,23 @@ export interface Columna {
   z: number;
   alto: number;
   radio: number;
+  /** Las que suben hasta la bóveda y llevan el capitel de palma modelado. */
+  gigante?: boolean;
 }
+
+/** Radio del fuste para el que se modeló el capitel de palma (scripts/blender/modelar.py). */
+export const RADIO_CAPITEL = 0.9;
+/** Alto de ese capitel a tamaño original (m). */
+export const ALTO_CAPITEL = 2.35;
+/** Radio de las cuatro columnas grandes. Eran de 0,9 m y se comían la nave: se pidió hacerlas más pequeñas. */
+export const RADIO_GIGANTE = 0.55;
 
 /** Columnas: seis sostienen la entreplanta y cuatro grandes llegan al techo. */
 export function columnas(): Columna[] {
   const out: Columna[] = [];
   for (const x of [-10.4, -6.5, -2.6, 2.6, 6.5, 10.4]) out.push({ x, z: ZE - 0.45, alto: E - MEDIDAS.grosorForjado, radio: 0.24 });
   // Orden gigante: cuatro columnas que suben hasta la bóveda, bajo los arcos fajones.
-  for (const x of [-5.5, 5.5]) for (const z of [2, 6]) out.push({ x, z, alto: alturaBoveda(x) - 0.25, radio: 0.9 });
+  for (const x of [-5.5, 5.5]) for (const z of [2, 6]) out.push({ x, z, alto: alturaBoveda(x) - 0.25, radio: RADIO_GIGANTE, gigante: true });
   return out;
 }
 
@@ -792,6 +801,11 @@ export function taller(): { piezas: Colocada[]; cajas: Caja[]; colision: Caja[] 
   piezas.push({ modelo: 'escalera', pos: [-3, 0, -8.96], rotY: 0, escala: 0.8 }, { modelo: 'escalera', pos: [-10.96, 0, -4], rotY: Math.PI / 2, escala: 0.8 }, { modelo: 'escalera', pos: [7, 0, 8.96], rotY: Math.PI, escala: 0.8 });
   colision.push({ centro: [-3, 0.6, -9.2], tamano: [0.6, 1.2, 0.6], material: 'madera' }, { centro: [-11.2, 0.6, -4], tamano: [0.6, 1.2, 0.6], material: 'madera' }, { centro: [7, 0.6, 9.2], tamano: [0.6, 1.2, 0.6], material: 'madera' });
   // Capiteles de palma sobre las cuatro columnas gigantes.
-  for (const c of columnas()) if (c.radio >= 0.8) piezas.push({ modelo: 'capitel', pos: [c.x, c.alto - 2.35, c.z], rotY: 0 });
+  // El capitel se encoge con el fuste para que siga encajando.
+  for (const c of columnas()) {
+    if (!c.gigante) continue;
+    const escala = c.radio / RADIO_CAPITEL;
+    piezas.push({ modelo: 'capitel', pos: [c.x, c.alto - ALTO_CAPITEL * escala, c.z], rotY: 0, escala });
+  }
   return { piezas, cajas, colision };
 }

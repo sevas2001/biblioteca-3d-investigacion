@@ -356,3 +356,15 @@ Encargo: que al descargar un vídeo nuevo aparezca en la biblioteca para reprodu
 - Una descarga de verdad hecha desde el navegador (se simuló copiando y renombrando el archivo, que es lo que hace Chrome al terminar).
 - Una grabación de pantalla larga en curso: lo comprobado es la regla de los dos tamaños iguales, en las pruebas.
 - Navegadores que descargan sin extensión temporal: el archivo aparecería antes de terminar, aunque el aviso espera igualmente a que deje de crecer.
+
+---
+
+# Décima tanda: columnas más pequeñas
+
+Encargo: «las columnas más pequeñas».
+
+- Las cuatro columnas grandes pasan de 0,9 m de radio a 0,55 m (`RADIO_GIGANTE` en `planos.ts`). El capitel de palma de Blender no se rehace: se encoge en la misma proporción y se baja para que siga rematando arriba. La colisión se estrecha igual.
+- Las seis columnas que sostienen la entreplanta (0,24 m) no cambian: ya eran delgadas.
+- **Decisión:** el encargo no decía cuánto ni cuáles; se eligieron las grandes porque eran las que ocupaban la nave. La medida es una sola constante por si hay que afinarla.
+- **Comprobado:** `npm run build`, `npm test`, y en el navegador (calidad alta): se ven con su capitel encajado y no se pueden atravesar.
+- **Sin comprobar:** calidad baja con el cambio (no toca nada propio de esa calidad).
