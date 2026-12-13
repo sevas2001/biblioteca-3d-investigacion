@@ -61,7 +61,7 @@ function Reticula() {
         <div className={`reticula${apuntado ? ' activa' : ''}`} aria-hidden="true" />
         <div className="etiqueta-libro" role="status">
           {apuntado ? `Dejar aquí: ${ubicacionLegible(huecos, apuntado.hueco)}, balda ${apuntado.balda + 1}` : `Llevas «${enMano.nombre}»`}{' '}
-          <span>· {apuntado ? 'clic o E lo deja' : 'apunta a una balda'} · Q lo devuelve a su sitio</span>
+          <span>· {apuntado ? 'F, clic o E lo deja' : 'apunta a una balda'} · Q lo devuelve a su sitio</span>
         </div>
       </>
     );
@@ -82,7 +82,7 @@ function Reticula() {
       )}
       {el && (
         <div className="etiqueta-libro" role="status">
-          {el.nombre} <span>· clic o E para abrir</span>
+          {el.nombre} <span>· clic o E para abrir · F para cogerlo y cambiarlo de estante</span>
         </div>
       )}
       {!el && mirandoAsiento === null && !mirandoPantalla && avisoColocar && (

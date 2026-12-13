@@ -57,7 +57,7 @@ export function Portada() {
           </li>
           <li>Ratón: mirar · la escalera está enfrente y sube a la entreplanta</li>
           <li>
-            Llevas una vela en la mano que alumbra lo que tienes cerca · <kbd>F</kbd> la guarda o la saca
+            Llevas una vela en la mano que alumbra lo que tienes cerca · <kbd>F</kbd> la guarda o la saca (si no apuntas a un libro)
           </li>
           <li>
             Sala de cine: tras el arco de la pared derecha. Apunta a la pantalla y pulsa <kbd>E</kbd> · <kbd>P</kbd> pausa · <kbd>,</kbd> <kbd>.</kbd> ±10 s · <kbd>M</kbd> silencio
@@ -66,7 +66,7 @@ export function Portada() {
             Apunta a un libro y haz clic o pulsa <kbd>E</kbd>: abre su ficha
           </li>
           <li>
-            En la ficha, «Cambiar de estante»: llevas el libro en la mano y lo dejas en la balda a la que apuntes · <kbd>Q</kbd> lo devuelve a su sitio
+            Apunta a un libro y pulsa <kbd>F</kbd> (o «Cambiar de estante» en su ficha): lo llevas en la mano; apunta a una balda y pulsa <kbd>F</kbd> otra vez para dejarlo · <kbd>Q</kbd> lo devuelve a su sitio
           </li>
           <li>
             <kbd>E</kbd>: abrir lo que apuntas (libro, pantalla) o sentarte en una silla o un banco; sin apuntar a nada abre este menú, y desde cualquier menú lo cierra y vuelves a pasear

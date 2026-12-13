@@ -282,7 +282,14 @@ function Interaccion() {
       else if (e.code === 'Period') saltar(10);
       else if (e.code === 'KeyM') alternarSilencio();
       else if (e.code === 'KeyN') alternarSilencioEfectos();
-      else if (e.code === 'KeyF') useEstado.setState((s) => ({ velaEnMano: !s.velaEnMano }));
+      else if (e.code === 'KeyF') {
+        // F: coge el libro apuntado, o deja el que se lleva; sin libro de por medio, guarda o saca la vela.
+        const s = useEstado.getState();
+        if (e.repeat) return;
+        if (s.llevando !== null) s.dejar();
+        else if (s.mirando !== null) useEstado.setState({ llevando: s.mirando, apuntado: null, mirando: null });
+        else useEstado.setState({ velaEnMano: !s.velaEnMano });
+      }
       else if (e.code === 'KeyQ') useEstado.setState({ llevando: null, apuntado: null });
       else if (e.code === 'KeyV' && useEstado.getState().videoNuevo) proyectarNuevo();
     };
