@@ -182,6 +182,61 @@ function muro(eje: 'x' | 'z', f0: number, f1: number, a0: number, a1: number, al
   return out;
 }
 
+/**
+ * Capilla del altar: sala tras la pared izquierda, bajo la entreplanta, con una puerta en arco.
+ * Sus paredes se llenan de marcos y al fondo queda el altar.
+ */
+export const CAPILLA = { x0: -X - P - 9, x1: -X - P, z0: -10, z1: -2, alto: 5, puerta: { z0: -7, z1: -5, alto: 3 } };
+
+export interface Marco {
+  /** Centro del cuadro, ya separado de la pared. */
+  pos: [number, number, number];
+  rotY: number;
+  ancho: number;
+  alto: number;
+}
+
+/** Marcos de la capilla. El primero es el grande, sobre el altar; después, los del fondo y los de los lados. */
+export function marcosCapilla(): Marco[] {
+  const c = CAPILLA;
+  const zc = (c.z0 + c.z1) / 2;
+  const [w, h] = [0.5, 0.54];
+  const out: Marco[] = [{ pos: [c.x0 + 0.06, 3.05, zc], rotY: Math.PI / 2, ancho: 1.25, alto: 1.35 }];
+  for (const y of [2.5, 1.7]) for (const dz of [-3.1, -2.3, 2.3, 3.1]) out.push({ pos: [c.x0 + 0.06, y, zc + dz], rotY: Math.PI / 2, ancho: w, alto: h });
+  const n = 11;
+  for (const [z, rotY] of [[c.z0 + 0.06, 0], [c.z1 - 0.06, Math.PI]] as const) {
+    for (const y of [2.35, 1.5]) for (let i = 0; i < n; i++) out.push({ pos: [c.x0 + 0.6 + (i * (c.x1 - c.x0 - 1.2)) / (n - 1), y, z], rotY, ancho: w, alto: h });
+  }
+  return out;
+}
+
+/** Altar (gradas, mesa y mantel), molduras de los marcos y jambas de la puerta. */
+export function capilla(): { visual: Caja[]; colision: Caja[]; velas: Vela[] } {
+  const c = CAPILLA;
+  const zc = (c.z0 + c.z1) / 2;
+  const visual: Caja[] = [];
+  const colision: Caja[] = [];
+  // Gradas y mesa del altar, contra la pared del fondo.
+  visual.push(caja([c.x0, 0, zc - 2], [c.x0 + 2.2, 0.16, zc + 2], 'peldano'), caja([c.x0, 0.16, zc - 1.6], [c.x0 + 1.7, 0.32, zc + 1.6], 'peldano'));
+  visual.push(caja([c.x0 + 0.15, 0.32, zc - 1.1], [c.x0 + 1.05, 1.22, zc + 1.1], 'peldano'), caja([c.x0 + 0.1, 1.22, zc - 1.2], [c.x0 + 1.1, 1.3, zc + 1.2], 'peldano'));
+  visual.push(caja([c.x0 + 0.12, 1.3, zc - 0.5], [c.x0 + 1.08, 1.32, zc + 0.5], 'tela'));
+  colision.push(caja([c.x0, 0, zc - 2], [c.x0 + 2.2, 0.16, zc + 2], 'peldano'), caja([c.x0, 0, zc - 1.6], [c.x0 + 1.7, 0.32, zc + 1.6], 'peldano'), caja([c.x0, 0, zc - 1.2], [c.x0 + 1.1, 1.3, zc + 1.2], 'peldano'));
+  // Moldura de bronce detrás de cada cuadro.
+  for (const m of marcosCapilla()) {
+    const borde = m.ancho > 1 ? 0.1 : 0.045;
+    const dentro = 0.035;
+    visual.push({ centro: [m.pos[0] - Math.sin(m.rotY) * dentro, m.pos[1], m.pos[2] - Math.cos(m.rotY) * dentro], tamano: [m.ancho + 2 * borde, m.alto + 2 * borde, 0.05], rotY: m.rotY, material: 'barandilla' });
+  }
+  // Jambas y dintel de la puerta, a los dos lados del muro.
+  const pz = c.puerta;
+  for (const z of [pz.z0, pz.z1 - 0.12]) visual.push(caja([-X - P - 0.06, 0, z], [-X + 0.06, pz.alto, z + 0.12], 'maderaOscura'));
+  visual.push(caja([-X - P - 0.06, pz.alto - 0.14, pz.z0], [-X + 0.06, pz.alto, pz.z1], 'maderaOscura'));
+  const velas: Vela[] = [];
+  for (const dz of [-1.0, -0.8, -0.62, 0.62, 0.8, 1.0]) velas.push({ pos: [c.x0 + 0.55 + Math.abs(dz) * 0.2, 1.3, zc + dz], alto: 0.42 - Math.abs(dz) * 0.2 });
+  for (const dz of [-1.4, 1.4]) velas.push({ pos: [c.x0 + 1.3, 0.32, zc + dz], alto: 0.3 });
+  return { visual, colision, velas };
+}
+
 const vanoHornacina = (h: Hornacina): Vano => ({ a0: h.z - h.radio, a1: h.z + h.radio, y0: 0, y1: h.jamba + h.radio });
 const vanosNichos = (m: MuroNave): Vano[] => nichos().filter((n) => n.muro === m).map((n) => ({ a0: n.a - n.ancho / 2, a1: n.a + n.ancho / 2, y0: n.y, y1: n.y + n.alto }));
 
@@ -201,7 +256,13 @@ export function estructura(conNichos = true): Caja[] {
     caja([-X - P, 0, -Z - P], [X + P, HM, -Z], 'pared'),
     ...muro('x', Z, Z + P, -X - P, X + P, HM, n('entrada')),
     // Pared izquierda, con el arco del ábside.
-    ...muro('z', -X - P, -X, -Z, Z, HM, [vanoHornacina(ABSIDE), ...n('izquierdo')]),
+    ...muro('z', -X - P, -X, -Z, Z, HM, [vanoHornacina(ABSIDE), { a0: CAPILLA.puerta.z0, a1: CAPILLA.puerta.z1, y0: 0, y1: CAPILLA.puerta.alto }, ...n('izquierdo')]),
+    // Capilla del altar.
+    caja([CAPILLA.x0 - P, -0.2, CAPILLA.z0 - P], [CAPILLA.x1, 0, CAPILLA.z1 + P], 'suelo'),
+    caja([CAPILLA.x0 - P, CAPILLA.alto, CAPILLA.z0 - P], [CAPILLA.x1, CAPILLA.alto + 0.2, CAPILLA.z1 + P], 'techo'),
+    caja([CAPILLA.x0 - P, 0, CAPILLA.z0 - P], [CAPILLA.x1, CAPILLA.alto, CAPILLA.z0], 'pared'),
+    caja([CAPILLA.x0 - P, 0, CAPILLA.z1], [CAPILLA.x1, CAPILLA.alto, CAPILLA.z1 + P], 'pared'),
+    caja([CAPILLA.x0 - P, 0, CAPILLA.z0], [CAPILLA.x0, CAPILLA.alto, CAPILLA.z1], 'pared'),
     // Pared derecha, con el arco de entrada a la sala de cine y el de la exedra.
     ...muro('z', X, X + hoja, -Z, Z, HM, [puerta, vanoHornacina(EXEDRA), ...n('derecho')]),
     ...muro('z', X + hoja, X + P, -Z, Z, HM, [puerta, vanoHornacina(EXEDRA)]),
@@ -324,7 +385,10 @@ export function huecos(): Hueco[] {
   };
   // Donde el muro se abre (arcos del cine, del ábside y de la exedra, y nichos a mano) no cabe estantería.
   const abierto: Record<'izquierdo' | 'derecho', [number, number][]> = {
-    izquierdo: [[ABSIDE.z - ABSIDE.radio, ABSIDE.z + ABSIDE.radio]],
+    izquierdo: [
+      [ABSIDE.z - ABSIDE.radio, ABSIDE.z + ABSIDE.radio],
+      [CAPILLA.puerta.z0, CAPILLA.puerta.z1],
+    ],
     derecho: [
       [CINE.puerta.z0, CINE.puerta.z1],
       [EXEDRA.z - EXEDRA.radio, EXEDRA.z + EXEDRA.radio],
@@ -611,6 +675,8 @@ export function iluminacion(): { bronce: Caja[]; velas: Vela[]; luces: PuntoDeLu
     velas.push({ pos: [t.x - 0.25, t.alto, t.z - t.largo / 2 + 0.3], alto: 0.18 }, { pos: [t.x + 0.2, t.alto, t.z + t.largo / 2 - 0.35], alto: 0.13 });
   }
 
+  velas.push(...capilla().velas);
+
   // Pocas luces de verdad (son lo caro de dibujar); las llamas son solo decoración.
   const luces: PuntoDeLuz[] = [
     ...colgantes.filter((l) => l.luz).map((l): PuntoDeLuz => ({ pos: [l.x, l.y - 0.4, l.z], intensidad: l.intensidad ?? (l.n + (l.n2 ?? 0)) * 7, distancia: l.distancia ?? 30 })),
@@ -622,6 +688,9 @@ export function iluminacion(): { bronce: Caja[]; velas: Vela[]; luces: PuntoDeLu
     { pos: [14.2, 2.6, (CINE.z0 + CINE.z1) / 2], intensidad: 7, distancia: 12 },
     { pos: [-X - P - 0.8, 2, ABSIDE.z - 2.6], intensidad: 15, distancia: 11 },
     { pos: [-X - P - 0.8, 2, ABSIDE.z + 2.6], intensidad: 15, distancia: 11 },
+    // Capilla: las velas del altar y una luz general para que se vean los cuadros.
+    { pos: [CAPILLA.x0 + 1.5, 2.2, (CAPILLA.z0 + CAPILLA.z1) / 2], intensidad: 16, distancia: 10 },
+    { pos: [(CAPILLA.x0 + CAPILLA.x1) / 2 + 1, 3.9, (CAPILLA.z0 + CAPILLA.z1) / 2], intensidad: 16, distancia: 10 },
   ];
   return { bronce, velas, luces, colision };
 }

@@ -4,7 +4,7 @@ import type { Catalogo, Elemento } from '../catalogo/esquema';
 import { validarCatalogo } from '../catalogo/esquema';
 import { accionesPara, resolverTipo } from '../catalogo/tiposArchivo';
 import { ANCHO_BALDA, baldaApuntada, claveHueco, type Colocacion, distribuir, medidasLibro } from './distribucion';
-import { aMundo, baseBalda, ABSIDE, type Caja, cajasNichos, centroHornacina, colisionHornacinas, estructura, EXEDRA, alturaEscaleraEn, huecos, MEDIDAS, nichos, peldanos, rampa, rollos, ALTO_CAPITEL, asientos, columnas, mobiliarioCine, piezasMesas, sillas, RADIO_CAPITEL, taller } from './planos';
+import { aMundo, baseBalda, ABSIDE, type Caja, cajasNichos, centroHornacina, colisionHornacinas, estructura, EXEDRA, alturaEscaleraEn, huecos, MEDIDAS, nichos, peldanos, rampa, rollos, ALTO_CAPITEL, asientos, CAPILLA, marcosCapilla, columnas, mobiliarioCine, piezasMesas, sillas, RADIO_CAPITEL, taller } from './planos';
 
 const ejemplo = JSON.parse(readFileSync(new URL('../../public/catalogo-ejemplo.json', import.meta.url), 'utf8')) as Catalogo;
 
@@ -26,7 +26,7 @@ function catalogoFalso(n: number, carpetas = ['A', 'B', 'C']): Catalogo {
 describe('edificio', () => {
   const hs = huecos();
   it('tiene huecos en las dos plantas y dentro de la sala', () => {
-    expect(hs.filter((h) => h.planta === 0).length).toBeGreaterThan(30);
+    expect(hs.filter((h) => h.planta === 0).length).toBeGreaterThanOrEqual(30);
     expect(hs.filter((h) => h.planta === 1).length).toBeGreaterThan(10);
     for (const h of hs) {
       expect(Math.abs(h.x)).toBeLessThanOrEqual(MEDIDAS.anchoX / 2);
@@ -330,5 +330,27 @@ describe('asientos', () => {
       for (const c of solidos) expect(enCaja(c, [a.salida[0], c.centro[1], a.salida[2]], 0.3), `${a.nombre} en ${a.pos}`).toBe(false);
       expect(Math.hypot(...a.hacia)).toBeCloseTo(1, 6);
     }
+  });
+});
+
+describe('capilla del altar', () => {
+  it('la puerta se abre donde no hay estantería y deja paso', () => {
+    const { z0, z1 } = CAPILLA.puerta;
+    for (const h of huecos().filter((h) => h.pared === 'izquierda' && h.planta === 0)) expect(h.z + 1 <= z0 + 1e-6 || h.z - 1 >= z1 - 1e-6, `estantería en z=${h.z}`).toBe(true);
+    const muros = estructura(false).filter((c) => c.material === 'pared');
+    const tapado = (p: [number, number, number]) => muros.some((c) => p.every((v, i) => Math.abs(v - c.centro[i]) < c.tamano[i] / 2));
+    expect(tapado([-MEDIDAS.anchoX / 2 - 0.15, 1.5, (z0 + z1) / 2])).toBe(false);
+    expect(tapado([-MEDIDAS.anchoX / 2 - 0.15, 1.5, z0 - 0.5])).toBe(true);
+  });
+  it('tiene sitio para más de cincuenta cuadros, todos dentro de la sala y sin pisarse', () => {
+    const ms = marcosCapilla();
+    expect(ms.length).toBeGreaterThanOrEqual(53);
+    for (const m of ms) {
+      expect(m.pos[0]).toBeGreaterThan(CAPILLA.x0);
+      expect(m.pos[0]).toBeLessThan(CAPILLA.x1);
+      expect(m.pos[2]).toBeGreaterThan(CAPILLA.z0);
+      expect(m.pos[2]).toBeLessThan(CAPILLA.z1);
+    }
+    for (let i = 1; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) if (ms[i].rotY === ms[j].rotY && Math.abs(ms[i].pos[1] - ms[j].pos[1]) < 0.5) expect(Math.hypot(ms[i].pos[0] - ms[j].pos[0], ms[i].pos[2] - ms[j].pos[2])).toBeGreaterThan(0.6);
   });
 });

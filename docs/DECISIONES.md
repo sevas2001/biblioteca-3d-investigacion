@@ -404,3 +404,16 @@ Encargo: abrir y cerrar el menú con la E (como el inventario de un juego) y pod
 - **Carátulas**: cada vídeo de la cartelera muestra su primer fotograma (medio segundo dentro, para evitar un arranque en negro). Lo saca el navegador pidiendo solo los metadatos, y solo de las filas que están en pantalla. Si el navegador no sabe leer el vídeo, pone «sin carátula».
 - **Comprobado:** `npm run build`, `npm test` (71), y en el navegador: coger y dejar un libro con F; el atril se ve, se señala y abre la cartelera; 11 de 12 carátulas cargadas al abrir (la última estaba fuera de pantalla).
 - **Sin comprobar:** carátulas de las películas de Jellyfin (no se han tocado) y el coste con cientos de vídeos.
+
+---
+
+# Decimotercera tanda: capilla del altar
+
+Encargo: una sala propia, como un altar, con las cerca de 50 pegatinas de un amigo, cada una en su marco.
+
+- **Sala nueva** (`CAPILLA` en `planos.ts`): tras la pared izquierda, bajo la entreplanta, de 9 × 8 m. Se entra por una puerta que ocupa el sitio de una estantería (la planta baja pasa de 31 a 30).
+- **Altar** al fondo, con gradas, mesa, velas, un cuadro grande con aureola y 52 marcos más por las paredes (53 en total, uno por pegatina distinta del PDF).
+- **Las fotos no están en el repositorio.** Son de una persona real: viven en `public/altar/` (ignorada por git) con un `indice.json` que las lista. Sin esa carpeta los marcos salen vacíos. Para cambiarlas, se sustituyen los archivos y se rehace el índice.
+- Las fotos se sacaron del PDF recortando una copia de cada fila; son pequeñas (219 px de ancho), que es lo que daba el PDF.
+- **Comprobado:** `npm run build`, `npm test` (73), y en el navegador: se entra andando por la puerta, se ven el altar y los cuadros con sus fotos.
+- **Sin comprobar:** calidad baja y gráfica integrada con la sala nueva (son 53 texturas y 53 dibujos más).

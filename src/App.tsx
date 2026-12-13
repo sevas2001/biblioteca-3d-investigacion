@@ -20,6 +20,7 @@ import { ALTA, GRAFICA } from './calidad';
 import { proyectarNuevo } from './cine/video';
 import { useEstado } from './estado';
 import { asientos } from './escena/planos';
+import { Altar } from './escena/Altar';
 
 const ASIENTOS = asientos();
 import { despertar } from './sonido/sonido';
@@ -215,6 +216,7 @@ export function App() {
           <Luces />
           <Edificio />
           <Hornacinas />
+          <Altar />
           <Libros />
           <Rotulos />
           <Velas />

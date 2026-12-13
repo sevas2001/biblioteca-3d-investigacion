@@ -11,3 +11,5 @@ biblioteca.config.json
 biblioteca.colocacion.json
 # Sesión con el servidor Jellyfin: contiene la llave de acceso. Nunca se sube.
 biblioteca.jellyfin.json
+# Fotos del altar: son de una persona real y no se suben. Sin ellas los marcos salen vacíos.
+public/altar/
