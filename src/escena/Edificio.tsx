@@ -21,6 +21,7 @@ import { ALTA } from '../calidad';
 import { useEstado } from '../estado';
 import { geometriaDeCajas, unirGeometrias, uvEnMetros } from './geometria';
 import { type Acabado, esFisico, type Mate, mate } from './materiales';
+import { ascensor } from './ronda';
 import { cajasNave } from './alzado';
 import {
   adornos,
@@ -136,6 +137,7 @@ function useGeometriasVisibles(): [Material, BufferGeometry][] {
       ...barandillas().visual,
       ...mobiliarioCine().visual,
       ...capilla().visual,
+      ...ascensor().visual,
       ...piezasMesas().visual,
       ...iluminacion().bronce,
       ...adornos().pedestales,
@@ -181,6 +183,7 @@ function geometriaColision(modo: ModoEscalera): BufferGeometry {
     ...fustes,
     ...mobiliarioCine().colision,
     ...capilla().colision,
+    ...ascensor().colision,
     ...piezasMesas().colision,
     ...iluminacion().colision,
     ...adornos().colision,

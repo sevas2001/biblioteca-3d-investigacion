@@ -21,6 +21,7 @@ import { proyectarNuevo } from './cine/video';
 import { useEstado } from './estado';
 import { asientos } from './escena/planos';
 import { Altar } from './escena/Altar';
+import { Robot } from './escena/Robot';
 
 const ASIENTOS = asientos();
 import { despertar } from './sonido/sonido';
@@ -217,6 +218,7 @@ export function App() {
           <Edificio />
           <Hornacinas />
           <Altar />
+          <Robot />
           <Libros />
           <Rotulos />
           <Velas />

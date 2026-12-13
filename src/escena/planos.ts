@@ -321,13 +321,17 @@ export function cierresEscalera(): Caja[] {
 }
 
 /** Barandillas: borde de la entreplanta y laterales de la escalera. */
+/** Tramo del borde de la entreplanta sin barandilla: por ahí entra el robot desde su ascensor (ver ronda.ts). */
+export const HUECO_ASCENSOR: [number, number] = [5.15, 6.65];
+
 export function barandillas(): { colision: Caja[]; visual: Caja[] } {
   const alto = MEDIDAS.barandilla;
   const colision: Caja[] = [];
   const visual: Caja[] = [];
   const hueco = ESC.anchoMedio + 0.1;
   // Borde de la entreplanta, a ambos lados del hueco de la escalera.
-  for (const [a, b] of [[-X, -hueco], [hueco, X]] as const) {
+  // A la derecha se abre además el paso del ascensor del robot.
+  for (const [a, b] of [[-X, -hueco], [hueco, HUECO_ASCENSOR[0]], [HUECO_ASCENSOR[1], X]] as const) {
     colision.push(caja([a, E, ZE - 0.1], [b, E + alto, ZE]));
     visual.push(caja([a, E + alto - 0.06, ZE - 0.1], [b, E + alto, ZE], 'barandilla'));
     for (let x = a + 0.05; x < b; x += 0.5) visual.push(caja([x, E, ZE - 0.08], [x + 0.04, E + alto, ZE - 0.02], 'barandilla'));

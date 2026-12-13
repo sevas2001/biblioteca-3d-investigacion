@@ -417,3 +417,32 @@ Encargo: una sala propia, como un altar, con las cerca de 50 pegatinas de un ami
 - Las fotos se sacaron del PDF recortando una copia de cada fila; son pequeñas (219 px de ancho), que es lo que daba el PDF.
 - **Comprobado:** `npm run build`, `npm test` (73), y en el navegador: se entra andando por la puerta, se ven el altar y los cuadros con sus fotos.
 - **Sin comprobar:** calidad baja y gráfica integrada con la sala nueva (son 53 texturas y 53 dibujos más).
+
+---
+
+# Decimocuarta tanda: el robot bibliotecario y su gato
+
+Encargo: un robot que recorra la biblioteca limpiando y colocando, pilotado por un gato (el del vídeo) desde una cúpula; autónomo; con un gesto al pasar puertas y un ascensor para subir a la entreplanta.
+
+- **Modelo** en Blender por guion ([scripts/blender/robot.py](../scripts/blender/robot.py)) → `public/modelos/robot/robot_gato.glb`. El diseño se aprobó con las imágenes de `docs/robot/`. El gato es de dibujos, hecho con formas fundidas; no es un retrato del gato real.
+- **Ronda** como datos (`src/escena/ronda.ts`): planta baja → capilla (reverencia ante el altar) → estanterías del fondo (plumero, colocar) → ascensor → entreplanta → ascensor → vuelta. Dura unos cuatro minutos y medio y se repite. Depende solo del tiempo, así que se puede probar sin navegador.
+- **Ascensor**: plataforma con dos guías junto al borde de la entreplanta, y un hueco de 1,5 m en la barandilla. Es del robot: el visitante no sube en él.
+- **Convivencia**: no choca con el visitante; si te pones a metro y medio se para y el gato te mira.
+
+## Decisiones
+
+- **No hace falta agacharse**: con la cúpula mide unos 2,5 m y las puertas miden 3 m o más (dije lo contrario al enseñar el diseño; era un error). Se dejó una inclinación al cruzar la puerta de la capilla, como gesto.
+- **No mueve libros de verdad**: colocar y limpiar son animaciones. Cambiar el catálogo o la colocación sin que lo pida nadie sería una sorpresa.
+- **No entra al cine**: su ronda es de biblioteca.
+- La ruta se trazó a mano y una prueba comprueba que guarda medio metro con todo lo sólido.
+
+## Comprobado
+
+- `npm run build`, `npm test` (77; 4 del robot: circuito cerrado, sin choques, ascensor y hueco en la barandilla, tareas).
+- En el navegador (calidad alta): el robot se ve en la nave, ante las estanterías, a media subida en el ascensor, en la entreplanta y en la capilla; las piezas animadas existen en el modelo.
+
+## Sin comprobar
+
+- Una ronda completa vista de principio a fin a velocidad real, y el detalle de las animaciones de brazos (se vieron de espaldas).
+- Calidad baja y gráfica integrada con el robot.
+- Que el hueco de la barandilla no moleste al pasear por la entreplanta (se puede caer por él).
