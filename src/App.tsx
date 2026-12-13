@@ -53,6 +53,7 @@ function Reticula() {
   const avisoColocar = useEstado((s) => s.avisoColocar);
   const mirandoAsiento = useEstado((s) => s.mirandoAsiento);
   const sentado = useEstado((s) => s.sentado);
+  const mirandoAtril = useEstado((s) => s.mirandoAtril);
   if (vista !== 'paseo') return null;
   const enMano = llevando !== null ? catalogo?.elementos[llevando] : undefined;
   if (enMano)
@@ -69,13 +70,18 @@ function Reticula() {
   const pelicula = cine.jellyfin ?? (cine.indice !== null ? catalogo?.elementos[cine.indice] : undefined);
   return (
     <>
-      <div className={`reticula${el || mirandoPantalla || mirandoAsiento !== null ? ' activa' : ''}`} aria-hidden="true" />
+      <div className={`reticula${el || mirandoPantalla || mirandoAsiento !== null || mirandoAtril ? ' activa' : ''}`} aria-hidden="true" />
+      {!el && mirandoAtril && (
+        <div className="etiqueta-libro" role="status">
+          Catálogo de vídeos <span>· clic o E para hojearlo</span>
+        </div>
+      )}
       {!el && mirandoAsiento !== null && (
         <div className="etiqueta-libro" role="status">
           {ASIENTOS[mirandoAsiento].nombre} <span>· clic o E para sentarte</span>
         </div>
       )}
-      {!el && mirandoAsiento === null && !mirandoPantalla && !avisoColocar && sentado !== null && (
+      {!el && mirandoAsiento === null && !mirandoAtril && !mirandoPantalla && !avisoColocar && sentado !== null && (
         <div className="etiqueta-libro" role="status">
           Sentado <span>· muévete o salta para levantarte</span>
         </div>
@@ -85,7 +91,7 @@ function Reticula() {
           {el.nombre} <span>· clic o E para abrir · F para cogerlo y cambiarlo de estante</span>
         </div>
       )}
-      {!el && mirandoAsiento === null && !mirandoPantalla && avisoColocar && (
+      {!el && mirandoAsiento === null && !mirandoAtril && !mirandoPantalla && avisoColocar && (
         <div className="etiqueta-libro" role="alert">
           {avisoColocar}
         </div>

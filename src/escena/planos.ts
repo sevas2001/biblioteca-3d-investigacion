@@ -833,6 +833,9 @@ export interface Colocada {
 /** Centro del medallón de mármol del suelo, entre la entrada y la escalera. */
 export const MEDALLON = { x: 0, z: 6.55, radio: 2.3 };
 
+/** Atril del catálogo de vídeos: en la nave, junto al arco del cine. Quien lo lee mira hacia el cine. */
+export const ATRIL_CINE: { pos: [number, number, number]; libro: [number, number, number] } = { pos: [X - 1.15, 0, CINE.puerta.z1 + 0.75], libro: [X - 1.15, 1.15, CINE.puerta.z1 + 0.75] };
+
 export function taller(): { piezas: Colocada[]; cajas: Caja[]; colision: Caja[] } {
   const piezas: Colocada[] = [];
   const cajas: Caja[] = [];
@@ -856,6 +859,9 @@ export function taller(): { piezas: Colocada[]; cajas: Caja[]; colision: Caja[] 
     piezas.push({ modelo: 'atril', pos: [lado * 2.9, 0, 8.1], rotY: (-lado * Math.PI) / 2 });
     colision.push({ centro: [lado * 2.9, 0.7, 8.1], tamano: [0.6, 1.4, 0.7], material: 'madera' });
   }
+  // Atril con el catálogo de vídeos, a la entrada del cine.
+  piezas.push({ modelo: 'atril', pos: ATRIL_CINE.pos, rotY: -Math.PI / 2 });
+  colision.push({ centro: [ATRIL_CINE.pos[0], 0.7, ATRIL_CINE.pos[2]], tamano: [0.7, 1.4, 0.6], material: 'madera' });
   // Escaleras de mano apoyadas en las estanterías (el modelo se inclina hacia -Z).
   piezas.push({ modelo: 'escalera', pos: [-3, 0, -8.96], rotY: 0, escala: 0.8 }, { modelo: 'escalera', pos: [-10.96, 0, -4], rotY: Math.PI / 2, escala: 0.8 }, { modelo: 'escalera', pos: [7, 0, 8.96], rotY: Math.PI, escala: 0.8 });
   colision.push({ centro: [-3, 0.6, -9.2], tamano: [0.6, 1.2, 0.6], material: 'madera' }, { centro: [-11.2, 0.6, -4], tamano: [0.6, 1.2, 0.6], material: 'madera' }, { centro: [7, 0.6, 9.2], tamano: [0.6, 1.2, 0.6], material: 'madera' });

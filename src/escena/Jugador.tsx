@@ -9,7 +9,7 @@ import { useEstado } from '../estado';
 import { alternarSilencioEfectos } from '../sonido/sonido';
 import { proyectarNuevo } from '../cine/video';
 import { baldaApuntada } from './distribucion';
-import { asientos, SALIDA } from './planos';
+import { asientos, ATRIL_CINE, SALIDA } from './planos';
 
 const ASIENTOS = asientos();
 /** Altura de los ojos sobre el asiento al estar sentado. */
@@ -43,7 +43,7 @@ const ALCANCE_PANTALLA = 16;
 const alBloquear = () => useEstado.setState({ vista: 'paseo', errorPuntero: undefined, seleccionado: null, cartelera: false });
 const alDesbloquear = () => {
   // Soltar el ratón con un libro en la mano lo deja donde estaba.
-  if (useEstado.getState().vista === 'paseo') useEstado.setState({ vista: 'portada', mirando: null, mirandoPantalla: false, mirandoAsiento: null, llevando: null, apuntado: null });
+  if (useEstado.getState().vista === 'paseo') useEstado.setState({ vista: 'portada', mirando: null, mirandoPantalla: false, mirandoAsiento: null, mirandoAtril: false, llevando: null, apuntado: null });
 };
 
 export function Jugador() {
@@ -167,7 +167,7 @@ function Interaccion() {
   useFrame(() => {
     const s = useEstado.getState();
     if (s.vista !== 'paseo' || !s.mallaLibros) {
-      if ((s.mirando !== null || s.mirandoPantalla || s.mirandoAsiento !== null) && s.vista !== 'paseo') useEstado.setState({ mirando: null, mirandoPantalla: false, mirandoAsiento: null });
+      if ((s.mirando !== null || s.mirandoPantalla || s.mirandoAsiento !== null || s.mirandoAtril) && s.vista !== 'paseo') useEstado.setState({ mirando: null, mirandoPantalla: false, mirandoAsiento: null, mirandoAtril: false });
       return;
     }
     const rc = raycaster.current;
@@ -179,7 +179,7 @@ function Interaccion() {
       // Un suelo o una pared por delante tapan la estantería (medio metro de margen: el propio mueble también es un oclusor).
       const visto = b && !rc.intersectObjects(s.oclusores, false).some((o) => o.distance < b.distancia - 0.5);
       const apuntado = b && visto ? { hueco: b.hueco, balda: b.balda } : null;
-      if (apuntado?.hueco !== s.apuntado?.hueco || apuntado?.balda !== s.apuntado?.balda || s.mirando !== null || s.mirandoPantalla || s.mirandoAsiento !== null) useEstado.setState({ apuntado, mirando: null, mirandoPantalla: false, mirandoAsiento: null });
+      if (apuntado?.hueco !== s.apuntado?.hueco || apuntado?.balda !== s.apuntado?.balda || s.mirando !== null || s.mirandoPantalla || s.mirandoAsiento !== null || s.mirandoAtril) useEstado.setState({ apuntado, mirando: null, mirandoPantalla: false, mirandoAsiento: null, mirandoAtril: false });
       return;
     }
     const golpes = rc.intersectObject(s.mallaLibros, false);
@@ -204,14 +204,22 @@ function Interaccion() {
         mirandoAsiento = i;
       });
     }
+    // Atril del catálogo de vídeos, a la entrada del cine.
+    let mirandoAtril = false;
+    if (mirando === null && mirandoAsiento === null) {
+      const { origin: o, direction: d } = rc.ray;
+      const [vx, vy, vz] = [ATRIL_CINE.libro[0] - o.x, ATRIL_CINE.libro[1] - o.y, ATRIL_CINE.libro[2] - o.z];
+      const t = vx * d.x + vy * d.y + vz * d.z;
+      mirandoAtril = t > 0.2 && t < 3 && Math.hypot(vx - d.x * t, vy - d.y * t, vz - d.z * t) < 0.38;
+    }
     // La pantalla del cine se puede señalar desde lejos (toda la sala).
     let mirandoPantalla = false;
-    if (mirando === null && mirandoAsiento === null && s.pantalla) {
+    if (mirando === null && mirandoAsiento === null && !mirandoAtril && s.pantalla) {
       rc.far = ALCANCE_PANTALLA;
       const g = rc.intersectObject(s.pantalla, false);
       if (g.length) mirandoPantalla = !rc.intersectObjects(s.oclusores, false).some((o) => o.distance < g[0].distance - 0.3);
     }
-    if (mirando !== s.mirando || mirandoPantalla !== s.mirandoPantalla || mirandoAsiento !== s.mirandoAsiento) useEstado.setState({ mirando, mirandoPantalla, mirandoAsiento });
+    if (mirando !== s.mirando || mirandoPantalla !== s.mirandoPantalla || mirandoAsiento !== s.mirandoAsiento || mirandoAtril !== s.mirandoAtril) useEstado.setState({ mirando, mirandoPantalla, mirandoAsiento, mirandoAtril });
   });
 
   useEffect(() => {
@@ -243,8 +251,8 @@ function Interaccion() {
         useEstado.setState({ vista: 'portada', mirando: null });
         s.abrirFicha(indice, 'paseo');
         document.exitPointerLock?.();
-      } else if (s.mirandoPantalla) {
-        useEstado.setState({ vista: 'portada', mirandoPantalla: false, cartelera: true });
+      } else if (s.mirandoPantalla || s.mirandoAtril) {
+        useEstado.setState({ vista: 'portada', mirandoPantalla: false, mirandoAtril: false, cartelera: true });
         document.exitPointerLock?.();
       } else if (s.mirandoAsiento !== null) {
         useEstado.setState({ sentado: s.mirandoAsiento, mirandoAsiento: null });
@@ -256,7 +264,7 @@ function Interaccion() {
       const s = useEstado.getState();
       if (s.vista === 'paseo') {
         if (abrir()) return;
-        useEstado.setState({ vista: 'portada', mirando: null, mirandoPantalla: false, mirandoAsiento: null });
+        useEstado.setState({ vista: 'portada', mirando: null, mirandoPantalla: false, mirandoAsiento: null, mirandoAtril: false });
         document.exitPointerLock?.();
         return;
       }

@@ -394,3 +394,13 @@ Encargo: abrir y cerrar el menú con la E (como el inventario de un juego) y pod
 
 - Que al cerrar con la E el ratón vuelva a quedar capturado: el panel de pruebas no deja capturar el ratón, así que solo se vio que el menú se cierra y se pide la captura. Chrome puede negarla si se pulsa E menos de un segundo después de un Esc.
 - El banco de la exedra en pantalla (lo cubren las pruebas automáticas).
+
+---
+
+# Duodécima tanda: F para los libros y atril del catálogo de vídeos
+
+- **F** coge el libro apuntado y lo deja en la balda apuntada. La F ya era la de la vela: lo sigue siendo cuando no hay un libro de por medio.
+- **Atril del catálogo** (`ATRIL_CINE` en `planos.ts`): en la nave, junto al arco del cine. Con E o clic abre la cartelera. Reutiliza el modelo de atril que ya había.
+- **Carátulas**: cada vídeo de la cartelera muestra su primer fotograma (medio segundo dentro, para evitar un arranque en negro). Lo saca el navegador pidiendo solo los metadatos, y solo de las filas que están en pantalla. Si el navegador no sabe leer el vídeo, pone «sin carátula».
+- **Comprobado:** `npm run build`, `npm test` (71), y en el navegador: coger y dejar un libro con F; el atril se ve, se señala y abre la cartelera; 11 de 12 carátulas cargadas al abrir (la última estaba fuera de pantalla).
+- **Sin comprobar:** carátulas de las películas de Jellyfin (no se han tocado) y el coste con cientos de vídeos.

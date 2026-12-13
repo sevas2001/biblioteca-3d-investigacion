@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { alternarPausa, alternarSilencio, detener, irA, obtenerVideo, ponerVolumen, proyectar, saltar, tiempoLegible, videosDelCatalogo } from '../cine/video';
+import { Miniatura } from './Miniatura';
 import { useEstado } from '../estado';
 import { CarteleraJellyfin } from './CarteleraJellyfin';
 import { tamanoLegible } from './formato';
@@ -121,6 +122,7 @@ export function Cartelera() {
                     const e = catalogo.elementos[i];
                     return (
                       <li key={e.id}>
+                        <Miniatura src={`/api/archivo/${e.id}`} />
                         <button className={i === cine.indice ? 'principal' : ''} onClick={() => proyectar(i)}>
                           {i === cine.indice ? 'Volver a empezar' : 'Proyectar'}
                         </button>

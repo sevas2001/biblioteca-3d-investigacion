@@ -92,10 +92,12 @@ button.mas { margin-top: 1rem; }
 .proyector .barra input { width: 100%; }
 .volumen { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--suave); }
 .videos { list-style: none; padding: 0; margin: 0.4rem 0; }
-.videos li { display: grid; grid-template-columns: max-content 1fr; gap: 0 0.7rem; align-items: center; padding: 0.35rem 0; border-bottom: 1px solid #e8dcc3; }
+.videos li { display: grid; grid-template-columns: max-content max-content 1fr; gap: 0 0.7rem; align-items: center; padding: 0.35rem 0; border-bottom: 1px solid #e8dcc3; }
 .videos li button { grid-row: span 2; }
 .videos .nombre { word-break: break-all; }
-.videos .nota { grid-column: 2; margin: 0; }
+.videos .nota { grid-column: 3; margin: 0; }
+.videos .miniatura { grid-row: span 2; width: 128px; aspect-ratio: 16 / 9; background: #1c1410; border-radius: 4px; overflow: hidden; display: grid; place-items: center; color: #a89878; font-size: 0.75em; }
+.videos .miniatura video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .buscar { font: inherit; padding: 0.35em 0.5em; border: 1px solid #b9a888; border-radius: 6px; width: 100%; background: #fff; }
 .ficha-pie { gap: 1rem; align-items: center; }
 .atajos { margin: 0 auto 0 0; }
