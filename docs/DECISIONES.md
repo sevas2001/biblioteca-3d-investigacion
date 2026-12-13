@@ -446,3 +446,13 @@ Encargo: un robot que recorra la biblioteca limpiando y colocando, pilotado por 
 - Una ronda completa vista de principio a fin a velocidad real, y el detalle de las animaciones de brazos (se vieron de espaldas).
 - Calidad baja y gráfica integrada con el robot.
 - Que el hueco de la barandilla no moleste al pasear por la entreplanta (se puede caer por él).
+
+## Tanda 15: Chess Room (sala de ajedrez)
+
+- **Sala nueva** detrás de la pared del fondo de la nave (puerta centrada, con rótulo «Chess Room»). Para abrir la puerta se quitó la estantería del fondo en x=0 de la planta baja, y la parada del robot en esa estantería pasó a x=2.
+- **Reglas propias** en `src/ajedrez/reglas.ts`, sin bibliotecas externas: movimientos legales, jaque, mate, ahogado, enroque, captura al paso, coronación (a elegir pieza) y tablas por triple repetición, 50 movimientos y material insuficiente. Comprobadas con recuentos «perft» conocidos (posición inicial hasta profundidad 4, «kiwipete» hasta 3 y la posición 3 hasta 4).
+- **Piezas hechas por código** (perfiles torneados; el caballo, una silueta con grosor), no en Blender ni descargadas: así no hay que comprobar licencias de modelos ajenos y pesan muy poco. Si se quieren más detalladas, se pueden rehacer en Blender más adelante.
+- **Cómo se juega**: se apunta a una pieza y con clic o E se elige; las casillas a las que puede ir se marcan (verde, o rojo si captura) y con otro clic o E se mueve. Al coronar se elige con 1 dama, 2 torre, 3 alfil, 4 caballo. Z deshace la última jugada y R empieza otra partida (pide confirmación si hay una a medias). Las teclas Z y R solo actúan dentro de la sala.
+- **Pantalla** en la pared del fondo: tablero en 2D, última jugada resaltada, rey en jaque en rojo, de quién es el turno o el resultado, y la lista de jugadas en notación española (R D T A C).
+- **Dos jugadores en el mismo ordenador**, por turnos. No hay rival automático ni partida por red: eso queda para cuando se decida el modo en línea. La partida no se guarda al recargar la página.
+- No comprobado: calidad «baja» en esta sala; pulsación real de E con el ratón capturado (en la vista de pruebas no se puede capturar el ratón; se probó llamando a la misma función).

@@ -22,6 +22,9 @@ import { useEstado } from './estado';
 import { asientos } from './escena/planos';
 import { Altar } from './escena/Altar';
 import { Robot } from './escena/Robot';
+import { Ajedrez } from './escena/Ajedrez';
+import { BANDO, NOMBRE_PIEZA, situacion, useAjedrez } from './ajedrez/partida';
+import { colorDe, nombreCasilla } from './ajedrez/reglas';
 
 const ASIENTOS = asientos();
 import { despertar } from './sonido/sonido';
@@ -56,6 +59,7 @@ function Reticula() {
   const mirandoAsiento = useEstado((s) => s.mirandoAsiento);
   const sentado = useEstado((s) => s.sentado);
   const mirandoAtril = useEstado((s) => s.mirandoAtril);
+  const ajedrez = useAjedrez();
   if (vista !== 'paseo') return null;
   const enMano = llevando !== null ? catalogo?.elementos[llevando] : undefined;
   if (enMano)
@@ -68,6 +72,28 @@ function Reticula() {
         </div>
       </>
     );
+  if (ajedrez.casilla !== null) {
+    const pieza = ajedrez.posicion.tablero[ajedrez.casilla];
+    const elegida = ajedrez.seleccion !== null ? ajedrez.posicion.tablero[ajedrez.seleccion] : null;
+    const llega = ajedrez.destinos.some((j) => j.a === ajedrez.casilla);
+    const nombre = (p: string) => `${NOMBRE_PIEZA[p.toUpperCase()]} de las ${BANDO[colorDe(p as never)]}`;
+    let texto = `${situacion(ajedrez)} · ${nombreCasilla(ajedrez.casilla)}`;
+    let ayuda = 'apunta a una pieza tuya · Z deshace · R partida nueva';
+    if (ajedrez.confirmarNueva) [texto, ayuda] = ['¿Empezar otra partida?', 'pulsa R otra vez para confirmar'];
+    else if (ajedrez.final) ayuda = 'R partida nueva · Z deshace la última jugada';
+    else if (ajedrez.corona) [texto, ayuda] = ['El peón corona', '1 dama · 2 torre · 3 alfil · 4 caballo · Z lo cancela'];
+    else if (elegida && llega) [texto, ayuda] = [`${nombre(elegida)} a ${nombreCasilla(ajedrez.casilla)}`, 'clic o E para mover'];
+    else if (pieza && colorDe(pieza) === ajedrez.posicion.turno) [texto, ayuda] = [`${nombre(pieza)} en ${nombreCasilla(ajedrez.casilla)}`, 'clic o E para elegirla'];
+    else if (elegida) ayuda = 'ahí no puede ir · apunta a una casilla marcada';
+    return (
+      <>
+        <div className="reticula activa" aria-hidden="true" />
+        <div className="etiqueta-libro" role="status">
+          {texto} <span>· {ayuda}</span>
+        </div>
+      </>
+    );
+  }
   const el = mirando !== null ? catalogo?.elementos[mirando] : undefined;
   const pelicula = cine.jellyfin ?? (cine.indice !== null ? catalogo?.elementos[cine.indice] : undefined);
   return (
@@ -219,6 +245,7 @@ export function App() {
           <Hornacinas />
           <Altar />
           <Robot />
+          <Ajedrez />
           <Libros />
           <Rotulos />
           <Velas />

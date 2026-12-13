@@ -5,7 +5,7 @@
  * y colocando libros, entra a la capilla, sube en su ascensor a la entreplanta, la
  * recorre y vuelve a bajar. Todo sale de `estadoRobot(t)`, que depende solo del tiempo.
  */
-import { adornos, barandillas, type Caja, capilla, CAPILLA, cierresEscalera, colisionHornacinas, columnas, estructura, HUECO_ASCENSOR, huecos, iluminacion, MEDIDAS, mobiliarioCine, peldanos, piezasMesas, taller } from './planos';
+import { adornos, barandillas, type Caja, capilla, CAPILLA, cierresEscalera, colisionHornacinas, columnas, estructura, HUECO_ASCENSOR, huecos, iluminacion, MEDIDAS, mobiliarioCine, peldanos, piezasMesas, salaAjedrez, taller } from './planos';
 
 /** Media anchura del robot con las ruedas, y lo que mide de alto con la cúpula. */
 export const ROBOT = { radio: 0.5, alto: 2.3, velocidad: 0.85, giro: 1.6 };
@@ -38,7 +38,8 @@ export const RONDA: Paso[] = [
   { tipo: 'ir', a: [-10.2, -6] },
   { tipo: 'ir', a: [-9.6, ZB] },
   ...fondo(-8, 'plumero'),
-  ...fondo(0, 'colocar'),
+  // (En x = 0 está la puerta de la sala de ajedrez.)
+  ...fondo(2, 'colocar'),
   ...fondo(6, 'plumero'),
   { tipo: 'ir', a: [9.4, ZB] },
   { tipo: 'ir', a: [9.4, -4.4] },
@@ -206,6 +207,7 @@ export function obstaculos(): Caja[] {
     ...columnas().map((c): Caja => ({ centro: [c.x, c.alto / 2, c.z], tamano: [c.radio * 1.9, c.alto, c.radio * 1.9], material: 'peldano' })),
     ...mobiliarioCine().colision,
     ...capilla().colision,
+    ...salaAjedrez().colision,
     ...piezasMesas().colision,
     ...iluminacion().colision,
     ...adornos().colision,

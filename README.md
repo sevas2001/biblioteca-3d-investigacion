@@ -118,3 +118,7 @@ Las texturas de `public/texturas/` y los modelos de `public/modelos/` (estatuas,
 ## Licencia
 
 MIT. Ver [LICENSE](LICENSE).
+
+## Chess Room
+
+Al fondo de la nave hay una sala de ajedrez para dos jugadores por turnos. Apunta a una pieza y pulsa clic o E para elegirla y otra vez para moverla; Z deshace y R empieza otra partida. Una pantalla en la pared muestra la partida y las jugadas.

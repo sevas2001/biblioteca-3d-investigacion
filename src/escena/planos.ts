@@ -237,6 +237,51 @@ export function capilla(): { visual: Caja[]; colision: Caja[]; velas: Vela[] } {
   return { visual, colision, velas };
 }
 
+/**
+ * Sala de ajedrez («Chess Room»): tras la pared del fondo, con la puerta en el centro.
+ * En medio, el tablero sobre un zócalo; al fondo, la pantalla que muestra la partida.
+ */
+export const AJEDREZ = {
+  x0: -4.5,
+  x1: 4.5,
+  z0: -Z - P - 9,
+  z1: -Z - P,
+  alto: 5,
+  puerta: { x0: -1, x1: 1, alto: 3 },
+  /** Tablero: centro, lado de una casilla y altura de su cara de arriba. Las blancas quedan del lado de la puerta. */
+  tablero: { x: 0, z: -Z - P - 4.3, casilla: 0.3, y: 0.72 },
+  pantalla: { ancho: 4.2, alto: 2.4, y: 2.75 },
+};
+
+export function salaAjedrez(): { visual: Caja[]; colision: Caja[] } {
+  const s = AJEDREZ;
+  const t = s.tablero;
+  const medio = t.casilla * 4;
+  const visual: Caja[] = [];
+  const colision: Caja[] = [];
+  // Zócalo del tablero, con un escalón alrededor.
+  visual.push(caja([t.x - medio - 0.45, 0, t.z - medio - 0.45], [t.x + medio + 0.45, 0.12, t.z + medio + 0.45], 'peldano'));
+  visual.push(caja([t.x - medio - 0.14, 0.12, t.z - medio - 0.14], [t.x + medio + 0.14, t.y - 0.05, t.z + medio + 0.14], 'maderaOscura'));
+  visual.push(caja([t.x - medio - 0.18, t.y - 0.05, t.z - medio - 0.18], [t.x + medio + 0.18, t.y - 0.004, t.z + medio + 0.18], 'madera'));
+  colision.push(caja([t.x - medio - 0.18, 0, t.z - medio - 0.18], [t.x + medio + 0.18, t.y, t.z + medio + 0.18], 'madera'));
+  // Marco de la pantalla, en la pared del fondo.
+  const p = s.pantalla;
+  const m = 0.12;
+  visual.push(caja([-p.ancho / 2 - m, p.y - p.alto / 2 - m, s.z0], [p.ancho / 2 + m, p.y + p.alto / 2 + m, s.z0 + 0.06], 'maderaOscura'));
+  // Bancos a los lados, para mirar.
+  for (const lado of [-1, 1]) {
+    const x = lado * (s.x1 - 0.55);
+    visual.push(caja([x - 0.25, 0.38, t.z - 1.6], [x + 0.25, 0.46, t.z + 1.6], 'madera'));
+    for (const z of [t.z - 1.5, t.z + 1.4]) visual.push(caja([x - 0.25, 0, z], [x + 0.25, 0.38, z + 0.1], 'maderaOscura'));
+    colision.push(caja([x - 0.25, 0, t.z - 1.6], [x + 0.25, 0.46, t.z + 1.6], 'madera'));
+  }
+  // Jambas y dintel de la puerta.
+  const pu = s.puerta;
+  for (const x of [pu.x0, pu.x1 - 0.12]) visual.push(caja([x, 0, -Z - P - 0.06], [x + 0.12, pu.alto, -Z + 0.06], 'maderaOscura'));
+  visual.push(caja([pu.x0, pu.alto - 0.14, -Z - P - 0.06], [pu.x1, pu.alto, -Z + 0.06], 'maderaOscura'));
+  return { visual, colision };
+}
+
 const vanoHornacina = (h: Hornacina): Vano => ({ a0: h.z - h.radio, a1: h.z + h.radio, y0: 0, y1: h.jamba + h.radio });
 const vanosNichos = (m: MuroNave): Vano[] => nichos().filter((n) => n.muro === m).map((n) => ({ a0: n.a - n.ancho / 2, a1: n.a + n.ancho / 2, y0: n.y, y1: n.y + n.alto }));
 
@@ -253,7 +298,13 @@ export function estructura(conNichos = true): Caja[] {
   return [
     caja([-X - P, -0.2, -Z - P], [X + P, 0, Z + P], 'suelo'),
     caja([-X, E - MEDIDAS.grosorForjado, -Z], [X, E, ZE], 'tarima'),
-    caja([-X - P, 0, -Z - P], [X + P, HM, -Z], 'pared'),
+    // Pared del fondo, con la puerta de la sala de ajedrez.
+    ...muro('x', -Z - P, -Z, -X - P, X + P, HM, [{ a0: AJEDREZ.puerta.x0, a1: AJEDREZ.puerta.x1, y0: 0, y1: AJEDREZ.puerta.alto }]),
+    caja([AJEDREZ.x0 - P, -0.2, AJEDREZ.z0 - P], [AJEDREZ.x1 + P, 0, AJEDREZ.z1], 'suelo'),
+    caja([AJEDREZ.x0 - P, AJEDREZ.alto, AJEDREZ.z0 - P], [AJEDREZ.x1 + P, AJEDREZ.alto + 0.2, AJEDREZ.z1], 'techo'),
+    caja([AJEDREZ.x0 - P, 0, AJEDREZ.z0 - P], [AJEDREZ.x1 + P, AJEDREZ.alto, AJEDREZ.z0], 'pared'),
+    caja([AJEDREZ.x0 - P, 0, AJEDREZ.z0], [AJEDREZ.x0, AJEDREZ.alto, AJEDREZ.z1], 'pared'),
+    caja([AJEDREZ.x1, 0, AJEDREZ.z0], [AJEDREZ.x1 + P, AJEDREZ.alto, AJEDREZ.z1], 'pared'),
     ...muro('x', Z, Z + P, -X - P, X + P, HM, n('entrada')),
     // Pared izquierda, con el arco del ábside.
     ...muro('z', -X - P, -X, -Z, Z, HM, [vanoHornacina(ABSIDE), { a0: CAPILLA.puerta.z0, a1: CAPILLA.puerta.z1, y0: 0, y1: CAPILLA.puerta.alto }, ...n('izquierdo')]),
@@ -401,7 +452,8 @@ export function huecos(): Hueco[] {
   for (const n of nichos()) if (n.y < est.alto && (n.muro === 'izquierdo' || n.muro === 'derecho')) abierto[n.muro].push([n.a - n.ancho / 2, n.a + n.ancho / 2]);
   const libre = (lado: 'izquierdo' | 'derecho', z: number) => !abierto[lado].some(([z0, z1]) => z + est.ancho / 2 > z0 + 1e-6 && z - est.ancho / 2 < z1 - 1e-6);
   // Planta baja
-  for (const x of fila(-X + 0.5, X - 0.5)) out.push({ x, y: 0, z: -Z + m, rotY: 0, planta: 0, pared: 'fondo' });
+  // En el fondo, la puerta de la sala de ajedrez ocupa el sitio de una estantería.
+  for (const x of fila(-X + 0.5, X - 0.5)) if (x + est.ancho / 2 <= AJEDREZ.puerta.x0 + 1e-6 || x - est.ancho / 2 >= AJEDREZ.puerta.x1 - 1e-6) out.push({ x, y: 0, z: -Z + m, rotY: 0, planta: 0, pared: 'fondo' });
   for (const z of fila(-Z + 0.5, Z - 0.5)) if (libre('izquierdo', z)) out.push({ x: -X + m, y: 0, z, rotY: Math.PI / 2, planta: 0, pared: 'izquierda' });
   for (const z of fila(-Z + 0.5, Z - 0.5)) if (libre('derecho', z)) out.push({ x: X - m, y: 0, z, rotY: -Math.PI / 2, planta: 0, pared: 'derecha' });
   for (const x of fila(-X + 1, X - 1)) out.push({ x, y: 0, z: Z - m, rotY: Math.PI, planta: 0, pared: 'frente' });
@@ -695,6 +747,9 @@ export function iluminacion(): { bronce: Caja[]; velas: Vela[]; luces: PuntoDeLu
     // Capilla: las velas del altar y una luz general para que se vean los cuadros.
     { pos: [CAPILLA.x0 + 1.5, 2.2, (CAPILLA.z0 + CAPILLA.z1) / 2], intensidad: 16, distancia: 10 },
     { pos: [(CAPILLA.x0 + CAPILLA.x1) / 2 + 1, 3.9, (CAPILLA.z0 + CAPILLA.z1) / 2], intensidad: 16, distancia: 10 },
+    // Sala de ajedrez: una luz sobre el tablero y otra hacia la puerta.
+    { pos: [AJEDREZ.tablero.x, 3.4, AJEDREZ.tablero.z], intensidad: 22, distancia: 10 },
+    { pos: [0, 3.6, AJEDREZ.z1 - 1.6], intensidad: 9, distancia: 8 },
   ];
   return { bronce, velas, luces, colision };
 }

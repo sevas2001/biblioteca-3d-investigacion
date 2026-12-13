@@ -1,5 +1,5 @@
 import { Color, Data3DTexture, DataUtils, HalfFloatType, LinearFilter, MeshLambertMaterial, MeshStandardMaterial, RGBAFormat, Vector3 } from 'three';
-import { ABSIDE, CAPILLA, iluminacion, MEDIDAS } from './planos';
+import { ABSIDE, AJEDREZ, CAPILLA, iluminacion, MEDIDAS } from './planos';
 
 /**
  * Luz fija ya calculada.
@@ -24,7 +24,7 @@ import { ABSIDE, CAPILLA, iluminacion, MEDIDAS } from './planos';
 const CELDA = 0.5;
 const DECAY = 1.6;
 const CINE = MEDIDAS.cine;
-const MIN = new Vector3(Math.min(-MEDIDAS.anchoX / 2 - MEDIDAS.pared - ABSIDE.radio, CAPILLA.x0) - 0.5, -0.5, Math.min(-MEDIDAS.fondoZ / 2, CAPILLA.z0) - 0.5);
+const MIN = new Vector3(Math.min(-MEDIDAS.anchoX / 2 - MEDIDAS.pared - ABSIDE.radio, CAPILLA.x0) - 0.5, -0.5, Math.min(-MEDIDAS.fondoZ / 2, CAPILLA.z0, AJEDREZ.z0) - 0.5);
 const MAX = new Vector3(CINE.x1 + 0.5, MEDIDAS.nave.arranque + MEDIDAS.nave.flecha + 0.5, MEDIDAS.fondoZ / 2 + 0.5);
 
 /** La misma caída con la distancia que usa three.js en sus luces puntuales. */

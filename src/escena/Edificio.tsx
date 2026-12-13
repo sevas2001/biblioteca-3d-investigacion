@@ -45,6 +45,7 @@ import {
   piezasEstanteria,
   piezasMesas,
   rampa,
+  salaAjedrez,
   rollos,
   taller,
 } from './planos';
@@ -138,6 +139,7 @@ function useGeometriasVisibles(): [Material, BufferGeometry][] {
       ...mobiliarioCine().visual,
       ...capilla().visual,
       ...ascensor().visual,
+      ...salaAjedrez().visual,
       ...piezasMesas().visual,
       ...iluminacion().bronce,
       ...adornos().pedestales,
@@ -184,6 +186,7 @@ function geometriaColision(modo: ModoEscalera): BufferGeometry {
     ...mobiliarioCine().colision,
     ...capilla().colision,
     ...ascensor().colision,
+    ...salaAjedrez().colision,
     ...piezasMesas().colision,
     ...iluminacion().colision,
     ...adornos().colision,

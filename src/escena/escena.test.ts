@@ -26,7 +26,7 @@ function catalogoFalso(n: number, carpetas = ['A', 'B', 'C']): Catalogo {
 describe('edificio', () => {
   const hs = huecos();
   it('tiene huecos en las dos plantas y dentro de la sala', () => {
-    expect(hs.filter((h) => h.planta === 0).length).toBeGreaterThanOrEqual(30);
+    expect(hs.filter((h) => h.planta === 0).length).toBeGreaterThanOrEqual(29);
     expect(hs.filter((h) => h.planta === 1).length).toBeGreaterThan(10);
     for (const h of hs) {
       expect(Math.abs(h.x)).toBeLessThanOrEqual(MEDIDAS.anchoX / 2);

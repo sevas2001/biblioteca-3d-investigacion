@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import { Raycaster, Vector2 } from 'three';
 import type { PointerLockControls as PointerLockControlsImpl } from 'three-stdlib';
 import { alternarPausa, alternarSilencio, saltar } from '../cine/video';
+import { useAjedrez } from '../ajedrez/partida';
 import { useEstado } from '../estado';
 import { alternarSilencioEfectos } from '../sonido/sonido';
 import { proyectarNuevo } from '../cine/video';
@@ -254,6 +255,8 @@ function Interaccion() {
       } else if (s.mirandoPantalla || s.mirandoAtril) {
         useEstado.setState({ vista: 'portada', mirandoPantalla: false, mirandoAtril: false, cartelera: true });
         document.exitPointerLock?.();
+      } else if (useAjedrez.getState().pulsar()) {
+        // La casilla apuntada del tablero de ajedrez ya ha hecho lo suyo.
       } else if (s.mirandoAsiento !== null) {
         useEstado.setState({ sentado: s.mirandoAsiento, mirandoAsiento: null });
       } else return false;
