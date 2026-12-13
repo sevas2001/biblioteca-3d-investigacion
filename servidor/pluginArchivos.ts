@@ -7,6 +7,8 @@
  * - GET  /api/carpetas         → carpetas configuradas.
  * - GET  /api/colocacion       → libros cambiados de estante a mano.
  * - /api/jellyfin…             → conexión con un servidor Jellyfin para el cine (ver jellyfin.ts).
+ * - GET  /api/yo               → si quien pregunta es el dueño o un invitado y, para el dueño, cómo está la red local.
+ * - /api/sala…                 → quién está en la biblioteca y la partida de ajedrez común (ver sala.ts).
  * - GET  /api/eventos          → avisos en directo (Server-Sent Events): «catalogo» cuando cambian los archivos
  *                                y «video» cuando ha llegado un vídeo nuevo y ya está entero.
  * Cambios (solo desde la propia página, ver `peticionPropia`):
@@ -14,11 +16,17 @@
  * - POST /api/carpetas/quitar  → { ruta } la quita y regenera.
  * - POST /api/carpetas/elegir  → abre el selector de carpetas de Windows y añade la elegida.
  * - POST /api/catalogo/actualizar → vuelve a recorrer las carpetas.
+ * - POST /api/red              → { activa } abre o cierra la biblioteca a la red local (reinicia el servidor).
  * - POST /api/colocacion       → { id, hueco, balda } deja un libro en una balda;
  *                                { id, quitar: true } lo devuelve a su sitio; { vaciar: true } los devuelve todos.
  *
  * El servidor vigila las carpetas configuradas: si aparece, cambia o se borra
  * un archivo, rehace el catálogo solo y avisa a las páginas abiertas.
+ *
+ * Invitados: quien entra desde otro equipo de la red (solo posible con la red local abierta) es un
+ * invitado. Puede pasear y usar la sala compartida, pero no ve el catálogo ni los archivos (recibe la
+ * biblioteca de ejemplo), no puede cambiar nada, no llega a Jellyfin y no puede leer los archivos
+ * privados de la carpeta del proyecto.
  *
  * Los archivos nunca se piden por ruta: solo por un id que esté en el
  * catálogo, y se comprueba que la ruta resultante siga dentro de la carpeta
@@ -29,9 +37,11 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, type FSWatcher, promises as fs, watch } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import type { Connect, Plugin } from 'vite';
 import { crearJellyfin, ErrorJellyfin } from './jellyfin.ts';
+import { crearSala } from './sala.ts';
 import { DESCARGA_A_MEDIAS, EXTENSIONES_VIDEO, guardarConfig, IGNORAR_ARCHIVOS, IGNORAR_CARPETAS, leerConfig, motivoRechazo, regenerarDesdeConfig } from '../scripts/catalogo-lib.mjs';
 import type { Catalogo, Elemento } from '../src/catalogo/esquema.ts';
 import { validarCatalogo } from '../src/catalogo/esquema.ts';
@@ -119,6 +129,31 @@ export interface OpcionesPlugin {
   vigilar?: boolean;
   /** Cuánto esperar tras el último cambio antes de rehacer el catálogo (ms). */
   esperaVigilancia?: number;
+  /** Decide si una petición es de un invitado (por defecto, toda la que no viene de este mismo ordenador). */
+  esInvitado?: (req: IncomingMessage) => boolean;
+}
+
+/** ¿Viene la petición de este mismo ordenador? */
+export function esLocal(direccion: string | undefined): boolean {
+  return direccion === '127.0.0.1' || direccion === '::1' || direccion === '::ffff:127.0.0.1';
+}
+
+/** Archivos de la carpeta del proyecto que un invitado no debe poder pedir (rutas, ids y la sesión de Jellyfin). */
+export function rutaPrivada(url: string): boolean {
+  let limpia = url;
+  try {
+    limpia = decodeURIComponent(url);
+  } catch {
+    return true;
+  }
+  return /biblioteca\.[^/\\]*json|catalogo[/\\]catalogo|[/\\]\.(git|claude|env)|[/\\]@fs[/\\]|\.\.[/\\]/i.test(`${url} ${limpia}`);
+}
+
+/** Direcciones de este ordenador en la red local. */
+function direccionesLocales(): string[] {
+  const out: string[] = [];
+  for (const lista of Object.values(os.networkInterfaces())) for (const d of lista ?? []) if (d.family === 'IPv4' && !d.internal && !d.address.startsWith('169.254.')) out.push(d.address);
+  return out;
 }
 
 export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = {}): Plugin & { cerrar: () => void } {
@@ -183,6 +218,10 @@ export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = 
   }
 
   const jellyfin = crearJellyfin(raizProyecto, { enviarJson, leerCuerpo });
+  const sala = crearSala({ enviarJson, leerCuerpo });
+  const esInvitado = opciones.esInvitado ?? ((req: IncomingMessage) => !esLocal(req.socket.remoteAddress));
+  /** Lo rellena el servidor al arrancar: en qué puerto está, si escucha en la red y cómo reiniciarlo. */
+  const red: { puerto: number; escuchando: boolean; reiniciar?: () => void } = { puerto: 0, escuchando: false };
 
   /** Los cambios de configuración van de uno en uno. */
   function enCola<T>(tarea: () => Promise<T>): Promise<T> {
@@ -194,6 +233,8 @@ export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = 
   // -------------------------------------------------------------------------
   // Avisos en directo y vigilancia de las carpetas.
   const oyentes = new Set<ServerResponse>();
+  /** Conexiones de invitados: se mantienen abiertas pero no reciben avisos de los archivos. */
+  const mudos = new Set<ServerResponse>();
   const vigilantes = new Map<string, FSWatcher>();
   let pendiente: ReturnType<typeof setTimeout> | null = null;
   let latido: ReturnType<typeof setInterval> | null = null;
@@ -202,9 +243,14 @@ export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = 
     for (const res of oyentes) res.write(`event: ${evento}\ndata: ${JSON.stringify(dato)}\n\n`);
   }
 
-  function eventos(req: IncomingMessage, res: ServerResponse) {
+  function eventos(req: IncomingMessage, res: ServerResponse, invitado = false) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.write(': conectado\n\n');
+    if (invitado) {
+      mudos.add(res);
+      req.on('close', () => mudos.delete(res));
+      return;
+    }
     oyentes.add(res);
     // Un comentario de vez en cuando mantiene viva la conexión.
     latido ??= setInterval(() => oyentes.forEach((r) => r.write(': sigo aquí\n\n')), 25_000);
@@ -287,8 +333,10 @@ export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = 
     pendiente = latido = null;
     for (const v of vigilantes.values()) v.close();
     vigilantes.clear();
-    for (const res of oyentes) res.end();
+    for (const res of [...oyentes, ...mudos]) res.end();
     oyentes.clear();
+    mudos.clear();
+    sala.cerrar();
   }
 
   const mismaRuta = (a: string, b: string) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
@@ -337,6 +385,14 @@ export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = 
     if (!peticionPropia(req)) throw new ErrorPeticion(403, 'Petición no permitida.');
     const cuerpo = await leerCuerpo(req);
     switch (ruta) {
+      case '/api/red': {
+        if (typeof cuerpo.activa !== 'boolean') throw new ErrorPeticion(400, 'Falta decir si se abre o se cierra.');
+        const activa = cuerpo.activa;
+        await enCola(async () => guardarConfig(raizProyecto, { ...(await leerConfig(raizProyecto)), redLocal: activa }));
+        // Escuchar o no en la red se decide al arrancar: hay que reiniciar el servidor.
+        if (red.reiniciar && activa !== red.escuchando) setTimeout(red.reiniciar, 300).unref?.();
+        return enviarJson(res, 200, { activa, reiniciando: Boolean(red.reiniciar) && activa !== red.escuchando });
+      }
       case '/api/colocacion':
         return enviarJson(res, 200, { libros: await enCola(() => cambiarColocacion(cuerpo)) });
       case '/api/carpetas':
@@ -416,8 +472,25 @@ export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = 
 
   const middleware: Connect.NextHandleFunction = (req, res, next) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
-    if (!url.pathname.startsWith('/api/')) return next();
+    const invitado = esInvitado(req);
+    if (!url.pathname.startsWith('/api/')) {
+      if (invitado && rutaPrivada(req.url ?? '')) return enviarJson(res, 403, { error: 'No disponible para invitados.' });
+      return next();
+    }
     (async () => {
+      if (await sala.manejar(req, res, url, peticionPropia(req), invitado)) return;
+      if (url.pathname === '/api/yo' && req.method === 'GET') {
+        if (invitado) return enviarJson(res, 200, { invitado: true });
+        const config = await leerConfig(raizProyecto);
+        return enviarJson(res, 200, { invitado: false, red: { activa: config.redLocal, escuchando: red.escuchando, puerto: red.puerto, direcciones: direccionesLocales(), conmutable: Boolean(red.reiniciar) } });
+      }
+      if (invitado) {
+        // Un invitado solo recibe lo imprescindible para pasear: la biblioteca de ejemplo y ningún cambio.
+        if (req.method === 'GET' && url.pathname === '/api/catalogo') return enviarJson(res, 200, { sinCatalogo: true });
+        if (req.method === 'GET' && url.pathname === '/api/colocacion') return enviarJson(res, 200, { libros: {} });
+        if (req.method === 'GET' && url.pathname === '/api/eventos') return eventos(req, res, true);
+        throw new ErrorPeticion(403, 'Los invitados no pueden hacer eso.');
+      }
       if (await jellyfin.manejar(req, res, url, peticionPropia(req))) return;
       if (req.method === 'POST') return cambios(req, res, url.pathname);
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new ErrorPeticion(405, 'Método no permitido.');
@@ -459,11 +532,16 @@ export function pluginArchivos(raizProyecto: string, opciones: OpcionesPlugin = 
   return {
     name: 'biblioteca-archivos-locales',
     configureServer(server) {
+      red.puerto = server.config?.server?.port ?? 0;
+      red.escuchando = server.config?.server?.host === true;
+      if (typeof server.restart === 'function') red.reiniciar = () => void server.restart().catch(() => {});
       server.middlewares.use(middleware);
       server.httpServer?.once('close', cerrar);
       void alArrancar((m) => server.config.logger.info(m));
     },
     configurePreviewServer(server) {
+      red.puerto = server.config?.preview?.port ?? 0;
+      red.escuchando = server.config?.preview?.host === true;
       server.middlewares.use(middleware);
       server.httpServer?.once('close', cerrar);
       void alArrancar((m) => server.config.logger.info(m));

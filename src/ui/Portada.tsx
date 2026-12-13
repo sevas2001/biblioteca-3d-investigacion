@@ -2,6 +2,8 @@ import { CATEGORIAS, resolverTipo } from '../catalogo/tiposArchivo';
 import { useEstado } from '../estado';
 import { Ajustes } from './Ajustes';
 import { Carpetas } from './Carpetas';
+import { Red } from './Red';
+import { useSala } from '../red/sala';
 
 /** Pantalla de entrada (y de pausa al pulsar Esc). */
 export function Portada() {
@@ -11,6 +13,7 @@ export function Portada() {
   const aviso = useEstado((s) => s.aviso);
   const error = useEstado((s) => s.errorPuntero);
   const modo = useEstado((s) => s.modoEscalera);
+  const invitado = useSala((s) => s.invitado);
   const aMano = useEstado((s) => Object.keys(s.colocacion).length);
   if (!catalogo || !distribucion) return null;
   const categorias = new Set(catalogo.elementos.map((e) => resolverTipo(e.extension).categoria));
@@ -48,7 +51,8 @@ export function Portada() {
           </button>
           <button onClick={() => useEstado.setState({ vista: 'lista' })}>Ver como lista (L)</button>
         </div>
-        <Carpetas />
+        {!invitado && <Carpetas />}
+        <Red />
         <Ajustes />
         <h2>Controles</h2>
         <ul className="controles">

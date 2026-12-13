@@ -41,7 +41,7 @@ function geometriaPieza(tipo: string): BufferGeometry {
       s.lineTo(ancho / 2, y + alto);
       s.lineTo(-ancho / 2, y + alto);
       s.closePath();
-      return new ExtrudeGeometry(s, { depth: 0.05 * C, bevelEnabled: false }).translate(0, 0, -0.025 * C).toNonIndexed();
+      return new ExtrudeGeometry(s, { depth: 0.05 * C, bevelEnabled: false }).translate(0, 0, -0.025 * C);
     };
     return mergeGeometries([torno, cruz(0.07 * C, 0.3 * C, 1.3 * C), cruz(0.22 * C, 0.07 * C, 1.42 * C)])!;
   }
@@ -52,7 +52,7 @@ function geometriaPieza(tipo: string): BufferGeometry {
   s.moveTo(pts[0][0] * C, pts[0][1] * C);
   for (const [x, y] of pts.slice(1)) s.lineTo(x * C, y * C);
   s.closePath();
-  const cabeza = new ExtrudeGeometry(s, { depth: 0.2 * C, bevelEnabled: true, bevelThickness: 0.03 * C, bevelSize: 0.03 * C, bevelSegments: 2 }).translate(0, 0, -0.1 * C).rotateY(Math.PI / 2).toNonIndexed();
+  const cabeza = new ExtrudeGeometry(s, { depth: 0.2 * C, bevelEnabled: true, bevelThickness: 0.03 * C, bevelSize: 0.03 * C, bevelSegments: 2 }).translate(0, 0, -0.1 * C).rotateY(Math.PI / 2);
   return mergeGeometries([torno, cabeza])!;
 }
 

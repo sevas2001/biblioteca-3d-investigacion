@@ -136,9 +136,9 @@ export async function leerConfig(raizProyecto) {
     const dato = JSON.parse(await fs.readFile(path.join(raizProyecto, NOMBRE_CONFIG), 'utf8'));
     const carpetas = Array.isArray(dato.carpetas) ? dato.carpetas.filter((c) => typeof c === 'string' && c.trim()) : [];
     const soloVideos = Array.isArray(dato.soloVideos) ? dato.soloVideos.filter((c) => typeof c === 'string' && c.trim()) : [];
-    return { carpetas, soloVideos, maximo: Number.isFinite(dato.maximo) && dato.maximo > 0 ? dato.maximo : 5000 };
+    return { carpetas, soloVideos, maximo: Number.isFinite(dato.maximo) && dato.maximo > 0 ? dato.maximo : 5000, redLocal: dato.redLocal === true };
   } catch {
-    return { carpetas: [], soloVideos: [], maximo: 5000 };
+    return { carpetas: [], soloVideos: [], maximo: 5000, redLocal: false };
   }
 }
 
@@ -147,7 +147,7 @@ export async function guardarConfig(raizProyecto, config) {
   const claves = new Set(carpetas.map(claveRaiz));
   // Solo cuentan como «solo vídeos» las carpetas que siguen en la biblioteca.
   const soloVideos = [...new Set((config.soloVideos ?? []).map((c) => path.resolve(c)))].filter((c) => claves.has(claveRaiz(c)));
-  const limpio = { carpetas, soloVideos, maximo: config.maximo ?? 5000 };
+  const limpio = { carpetas, soloVideos, maximo: config.maximo ?? 5000, redLocal: config.redLocal === true };
   await fs.writeFile(path.join(raizProyecto, NOMBRE_CONFIG), JSON.stringify(limpio, null, 2) + '\n', 'utf8');
   return limpio;
 }

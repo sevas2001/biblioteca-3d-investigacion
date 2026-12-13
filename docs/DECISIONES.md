@@ -456,3 +456,15 @@ Encargo: un robot que recorra la biblioteca limpiando y colocando, pilotado por 
 - **Pantalla** en la pared del fondo: tablero en 2D, última jugada resaltada, rey en jaque en rojo, de quién es el turno o el resultado, y la lista de jugadas en notación española (R D T A C).
 - **Dos jugadores en el mismo ordenador**, por turnos. No hay rival automático ni partida por red: eso queda para cuando se decida el modo en línea. La partida no se guarda al recargar la página.
 - No comprobado: calidad «baja» en esta sala; pulsación real de E con el ratón capturado (en la vista de pruebas no se puede capturar el ratón; se probó llamando a la misma función).
+
+## Tanda 16: prueba de multijugador en la red local
+
+- **Interruptor** «Abrir la biblioteca a los equipos de mi red» en la portada, apagado por defecto. Queda apuntado en `biblioteca.config.json` (`redLocal`) y el servidor se reinicia solo al cambiarlo. No sale a internet: solo escucha en la red de casa. La primera vez Windows puede preguntar si se permite el acceso a la red; eso lo acepta el dueño.
+- **Quién es invitado**: toda petición que no viene de este mismo ordenador. Lo decide el servidor, no la página.
+- **Qué puede un invitado**: pasear, verse con los demás y jugar al ajedrez. No recibe el catálogo ni puede abrir archivos (ve la biblioteca de ejemplo), no ve las carpetas, no llega a Jellyfin, no puede cambiar nada, y se le niegan los archivos privados de la carpeta del proyecto (`biblioteca.*.json`, `catalogo/catalogo.json`, `.git`, `/@fs/`). Sí ve la capilla con sus fotos, que es parte de la sala.
+- **Sala compartida** (`servidor/sala.ts`): el servidor guarda quién está, dónde, y la partida de ajedrez. Comprueba cada jugada con las mismas reglas que la página y rechaza la de quien no se ha enterado de que otro movió antes. Todo va por avisos en directo (SSE) y peticiones normales; no se ha añadido ninguna biblioteca. Nada se guarda en disco.
+- **Los demás se ven** como una figura con túnica, farol y su nombre encima. El nombre se cambia en la portada.
+- **Sin turnos por persona**: cualquiera puede mover el bando al que le toca. Queda por decidir si cada jugador se queda con un color.
+- **No se comparte todavía**: el cine (cada uno ve lo suyo), los libros cambiados de estante y la ronda del robot (cada página lleva su reloj).
+- La elección de qué vídeos ven los invitados sigue pendiente: de momento, ninguno.
+- No comprobado: la entrada desde un segundo equipo real (se probó desde este mismo ordenador entrando por su dirección de red, que el servidor trata como invitado); capturar el ratón en la página de un invitado (va por http sin cifrar).

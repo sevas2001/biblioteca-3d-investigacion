@@ -23,6 +23,8 @@ import { asientos } from './escena/planos';
 import { Altar } from './escena/Altar';
 import { Robot } from './escena/Robot';
 import { Ajedrez } from './escena/Ajedrez';
+import { Companeros } from './escena/Companeros';
+import { conectarSala } from './red/sala';
 import { BANDO, NOMBRE_PIEZA, situacion, useAjedrez } from './ajedrez/partida';
 import { colorDe, nombreCasilla } from './ajedrez/reglas';
 
@@ -141,6 +143,9 @@ export function App() {
   const metricasVisibles = useEstado((s) => s.metricasVisibles);
   const cartelera = useEstado((s) => s.cartelera);
 
+  // Lo primero: saber si soy el dueño o un invitado y entrar en la sala compartida.
+  useEffect(() => conectarSala(), []);
+
   useEffect(() => {
     useEstado
       .getState()
@@ -246,6 +251,7 @@ export function App() {
           <Altar />
           <Robot />
           <Ajedrez />
+          <Companeros />
           <Libros />
           <Rotulos />
           <Velas />

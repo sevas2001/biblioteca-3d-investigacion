@@ -122,3 +122,7 @@ MIT. Ver [LICENSE](LICENSE).
 ## Chess Room
 
 Al fondo de la nave hay una sala de ajedrez para dos jugadores por turnos. Apunta a una pieza y pulsa clic o E para elegirla y otra vez para moverla; Z deshace y R empieza otra partida. Una pantalla en la pared muestra la partida y las jugadas.
+
+## Jugar con más gente (red local)
+
+En la portada, marca «Abrir la biblioteca a los equipos de mi red». Aparece la dirección que la otra persona tiene que escribir en su navegador (algo como `http://192.168.1.20:5180`), estando en la misma wifi. Entra como invitada: pasea, os veis y compartís la partida de ajedrez, pero no ve tus archivos ni puede cambiar nada. Desmarca la casilla para volver a dejarla solo en tu ordenador.
