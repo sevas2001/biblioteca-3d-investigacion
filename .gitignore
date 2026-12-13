@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.tsbuildinfo
+# El catálogo real contiene rutas y nombres de archivos privados: nunca se sube.
+catalogo/*.json
+.env
+.env.*
+.claude/
+biblioteca.config.json
+# Qué libros se han cambiado de estante a mano (ids de archivos privados).
+biblioteca.colocacion.json
+# Sesión con el servidor Jellyfin: contiene la llave de acceso. Nunca se sube.
+biblioteca.jellyfin.json
+# Fotos del altar: son de una persona real y no se suben. Sin ellas los marcos salen vacíos.
+public/altar/
