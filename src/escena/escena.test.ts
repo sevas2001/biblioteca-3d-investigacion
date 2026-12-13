@@ -4,7 +4,7 @@ import type { Catalogo, Elemento } from '../catalogo/esquema';
 import { validarCatalogo } from '../catalogo/esquema';
 import { accionesPara, resolverTipo } from '../catalogo/tiposArchivo';
 import { ANCHO_BALDA, baldaApuntada, claveHueco, type Colocacion, distribuir, medidasLibro } from './distribucion';
-import { aMundo, baseBalda, ABSIDE, type Caja, cajasNichos, centroHornacina, colisionHornacinas, estructura, EXEDRA, alturaEscaleraEn, huecos, MEDIDAS, nichos, peldanos, rampa, rollos, ALTO_CAPITEL, columnas, RADIO_CAPITEL, taller } from './planos';
+import { aMundo, baseBalda, ABSIDE, type Caja, cajasNichos, centroHornacina, colisionHornacinas, estructura, EXEDRA, alturaEscaleraEn, huecos, MEDIDAS, nichos, peldanos, rampa, rollos, ALTO_CAPITEL, asientos, columnas, mobiliarioCine, piezasMesas, sillas, RADIO_CAPITEL, taller } from './planos';
 
 const ejemplo = JSON.parse(readFileSync(new URL('../../public/catalogo-ejemplo.json', import.meta.url), 'utf8')) as Catalogo;
 
@@ -311,6 +311,24 @@ describe('columnas grandes', () => {
       const suyo = capiteles.find((p) => p.pos[0] === c.x && p.pos[2] === c.z)!;
       expect(suyo.escala).toBeCloseTo(c.radio / RADIO_CAPITEL, 6);
       expect(suyo.pos[1] + ALTO_CAPITEL * suyo.escala!).toBeCloseTo(c.alto, 6);
+    }
+  });
+});
+
+describe('asientos', () => {
+  const solidos = [...piezasMesas().colision, ...mobiliarioCine().colision];
+  const enCaja = (c: Caja, p: [number, number, number], margen = 0) => p.every((v, i) => Math.abs(v - c.centro[i]) < c.tamano[i] / 2 + margen);
+  it('hay sillas en las mesas, y bancos en la exedra y el cine', () => {
+    expect(sillas()).toHaveLength(8);
+    const nombres = new Set(asientos().map((a) => a.nombre));
+    expect(nombres).toEqual(new Set(['Silla', 'Banco', 'Banco del cine']));
+  });
+  it('al levantarse se queda de pie en un sitio libre, cerca del asiento', () => {
+    for (const a of asientos()) {
+      expect(Math.hypot(a.salida[0] - a.pos[0], a.salida[2] - a.pos[2]), a.nombre).toBeLessThan(1.2);
+      // La cápsula tiene 0,3 m de radio: no puede quedar metida en un mueble.
+      for (const c of solidos) expect(enCaja(c, [a.salida[0], c.centro[1], a.salida[2]], 0.3), `${a.nombre} en ${a.pos}`).toBe(false);
+      expect(Math.hypot(...a.hacia)).toBeCloseTo(1, 6);
     }
   });
 });

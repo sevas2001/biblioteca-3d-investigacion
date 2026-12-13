@@ -39,6 +39,10 @@ interface Estado {
   mirando: number | null;
   /** La retícula apunta a la pantalla del cine. */
   mirandoPantalla: boolean;
+  /** Asiento al que apunta la retícula (índice en asientos()). */
+  mirandoAsiento: number | null;
+  /** Asiento en el que se está sentado. */
+  sentado: number | null;
   /** Ventana para elegir vídeo abierta. */
   cartelera: boolean;
   cine: EstadoCine;
@@ -100,6 +104,8 @@ export const useEstado = create<Estado>()((set, get) => {
   fichaDesde: 'portada',
   mirando: null,
   mirandoPantalla: false,
+  mirandoAsiento: null,
+  sentado: null,
   cartelera: false,
   cine: { indice: null, estado: 'vacio', duracion: 0, proporcion: 16 / 9, volumen: 0.8, silencio: false },
   pantalla: null,

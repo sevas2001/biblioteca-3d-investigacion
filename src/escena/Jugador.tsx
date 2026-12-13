@@ -9,7 +9,14 @@ import { useEstado } from '../estado';
 import { alternarSilencioEfectos } from '../sonido/sonido';
 import { proyectarNuevo } from '../cine/video';
 import { baldaApuntada } from './distribucion';
-import { SALIDA } from './planos';
+import { asientos, SALIDA } from './planos';
+
+const ASIENTOS = asientos();
+/** Altura de los ojos sobre el asiento al estar sentado. */
+const OJOS_SENTADO = 0.8;
+const ALCANCE_ASIENTO = 2.6;
+/** Teclas que levantan del asiento: las de andar y saltar. */
+const LEVANTAN = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
 
 const TECLAS = [
   { name: 'forward', keys: ['ArrowUp', 'KeyW'] },
@@ -36,7 +43,7 @@ const ALCANCE_PANTALLA = 16;
 const alBloquear = () => useEstado.setState({ vista: 'paseo', errorPuntero: undefined, seleccionado: null, cartelera: false });
 const alDesbloquear = () => {
   // Soltar el ratón con un libro en la mano lo deja donde estaba.
-  if (useEstado.getState().vista === 'paseo') useEstado.setState({ vista: 'portada', mirando: null, mirandoPantalla: false, llevando: null, apuntado: null });
+  if (useEstado.getState().vista === 'paseo') useEstado.setState({ vista: 'portada', mirando: null, mirandoPantalla: false, mirandoAsiento: null, llevando: null, apuntado: null });
 };
 
 export function Jugador() {
@@ -64,7 +71,33 @@ export function Jugador() {
     return () => document.removeEventListener('pointerlockerror', error);
   }, []);
   const vista = useEstado((s) => s.vista);
+  const sentado = useEstado((s) => s.sentado);
   const camera = useThree((s) => s.camera);
+
+  // Sentarse: la cápsula se queda quieta en el asiento y la vista se gira hacia donde mira el asiento.
+  // Levantarse: se deja de pie junto al asiento.
+  const anterior = useRef<number | null>(null);
+  useEffect(() => {
+    const g = ecctrl.current?.group;
+    if (sentado !== null) {
+      const a = ASIENTOS[sentado];
+      g?.position.set(a.pos[0], a.pos[1] + OJOS_SENTADO - OJOS, a.pos[2]);
+      ecctrl.current?.resetLinVel();
+      camera.rotation.set(0, Math.atan2(-a.hacia[0], -a.hacia[1]), 0, 'YXZ');
+    } else if (anterior.current !== null) {
+      g?.position.set(...ASIENTOS[anterior.current].salida);
+      ecctrl.current?.resetLinVel();
+    }
+    anterior.current = sentado;
+  }, [sentado, camera]);
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const s = useEstado.getState();
+      if (s.vista === 'paseo' && s.sentado !== null && LEVANTAN.has(e.code)) useEstado.setState({ sentado: null });
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, []);
 
   useEffect(() => {
     camera.position.set(SALIDA[0], SALIDA[1] + OJOS, SALIDA[2]);
@@ -74,6 +107,11 @@ export function Jugador() {
   useFrame(() => {
     const g = ecctrl.current?.group;
     if (!g) return;
+    const s = useEstado.getState().sentado;
+    if (s !== null) {
+      const a = ASIENTOS[s];
+      g.position.set(a.pos[0], a.pos[1] + OJOS_SENTADO - OJOS, a.pos[2]);
+    }
     camera.position.set(g.position.x, g.position.y + OJOS, g.position.z);
   });
 
@@ -87,6 +125,8 @@ export function Jugador() {
       enSuelo: () => characterStatus.isOnGround,
       mover: (input: Parameters<BVHEcctrlApi['setMovement']>[0]) => ecctrl.current?.setMovement(input),
       teletransportar: (x: number, y: number, z: number) => {
+        anterior.current = null;
+        useEstado.setState({ sentado: null });
         ecctrl.current?.group?.position.set(x, y, z);
         ecctrl.current?.resetLinVel();
       },
@@ -104,7 +144,7 @@ export function Jugador() {
           ref={ecctrl}
           position={SALIDA}
           colliderCapsuleArgs={CAPSULA}
-          paused={vista !== 'paseo'}
+          paused={vista !== 'paseo' || sentado !== null}
           delay={0.3}
           maxWalkSpeed={3}
           maxRunSpeed={6}
@@ -127,7 +167,7 @@ function Interaccion() {
   useFrame(() => {
     const s = useEstado.getState();
     if (s.vista !== 'paseo' || !s.mallaLibros) {
-      if ((s.mirando !== null || s.mirandoPantalla) && s.vista !== 'paseo') useEstado.setState({ mirando: null, mirandoPantalla: false });
+      if ((s.mirando !== null || s.mirandoPantalla || s.mirandoAsiento !== null) && s.vista !== 'paseo') useEstado.setState({ mirando: null, mirandoPantalla: false, mirandoAsiento: null });
       return;
     }
     const rc = raycaster.current;
@@ -139,7 +179,7 @@ function Interaccion() {
       // Un suelo o una pared por delante tapan la estantería (medio metro de margen: el propio mueble también es un oclusor).
       const visto = b && !rc.intersectObjects(s.oclusores, false).some((o) => o.distance < b.distancia - 0.5);
       const apuntado = b && visto ? { hueco: b.hueco, balda: b.balda } : null;
-      if (apuntado?.hueco !== s.apuntado?.hueco || apuntado?.balda !== s.apuntado?.balda || s.mirando !== null || s.mirandoPantalla) useEstado.setState({ apuntado, mirando: null, mirandoPantalla: false });
+      if (apuntado?.hueco !== s.apuntado?.hueco || apuntado?.balda !== s.apuntado?.balda || s.mirando !== null || s.mirandoPantalla || s.mirandoAsiento !== null) useEstado.setState({ apuntado, mirando: null, mirandoPantalla: false, mirandoAsiento: null });
       return;
     }
     const golpes = rc.intersectObject(s.mallaLibros, false);
@@ -149,14 +189,29 @@ function Interaccion() {
       const tapa = rc.intersectObjects(s.oclusores, false).some((o) => o.distance < d - 0.02);
       if (!tapa) mirando = (s.mallaLibros.userData.indiceDeInstancia as number[])[golpes[0].instanceId];
     }
+    // Asientos: el más cercano de los que la retícula roza.
+    let mirandoAsiento: number | null = null;
+    if (mirando === null) {
+      const { origin: o, direction: d } = rc.ray;
+      let mejor = ALCANCE_ASIENTO;
+      ASIENTOS.forEach((a, i) => {
+        if (i === s.sentado) return;
+        const [vx, vy, vz] = [a.pos[0] - o.x, a.pos[1] + 0.1 - o.y, a.pos[2] - o.z];
+        const t = vx * d.x + vy * d.y + vz * d.z;
+        if (t <= 0.3 || t >= mejor) return;
+        if (Math.hypot(vx - d.x * t, vy - d.y * t, vz - d.z * t) > 0.34) return;
+        mejor = t;
+        mirandoAsiento = i;
+      });
+    }
     // La pantalla del cine se puede señalar desde lejos (toda la sala).
     let mirandoPantalla = false;
-    if (mirando === null && s.pantalla) {
+    if (mirando === null && mirandoAsiento === null && s.pantalla) {
       rc.far = ALCANCE_PANTALLA;
       const g = rc.intersectObject(s.pantalla, false);
       if (g.length) mirandoPantalla = !rc.intersectObjects(s.oclusores, false).some((o) => o.distance < g[0].distance - 0.3);
     }
-    if (mirando !== s.mirando || mirandoPantalla !== s.mirandoPantalla) useEstado.setState({ mirando, mirandoPantalla });
+    if (mirando !== s.mirando || mirandoPantalla !== s.mirandoPantalla || mirandoAsiento !== s.mirandoAsiento) useEstado.setState({ mirando, mirandoPantalla, mirandoAsiento });
   });
 
   useEffect(() => {
@@ -178,10 +233,11 @@ function Interaccion() {
   }, [camera]);
 
   useEffect(() => {
-    const abrir = () => {
+    /** Clic o E paseando. Devuelve si había algo que hacer con lo apuntado. */
+    const abrir = (): boolean => {
       const s = useEstado.getState();
-      if (s.vista !== 'paseo') return;
-      if (s.llevando !== null) return s.dejar();
+      if (s.vista !== 'paseo') return false;
+      if (s.llevando !== null) return s.dejar(), true;
       if (s.mirando !== null) {
         const indice = s.mirando;
         useEstado.setState({ vista: 'portada', mirando: null });
@@ -190,13 +246,35 @@ function Interaccion() {
       } else if (s.mirandoPantalla) {
         useEstado.setState({ vista: 'portada', mirandoPantalla: false, cartelera: true });
         document.exitPointerLock?.();
+      } else if (s.mirandoAsiento !== null) {
+        useEstado.setState({ sentado: s.mirandoAsiento, mirandoAsiento: null });
+      } else return false;
+      return true;
+    };
+    /** La E hace de tecla de menú, como la del inventario de un juego: lo abre paseando y lo cierra desde dentro. */
+    const menu = (e: KeyboardEvent) => {
+      const s = useEstado.getState();
+      if (s.vista === 'paseo') {
+        if (abrir()) return;
+        useEstado.setState({ vista: 'portada', mirando: null, mirandoPantalla: false, mirandoAsiento: null });
+        document.exitPointerLock?.();
+        return;
       }
+      // Dentro de un menú, la E escrita en un campo es una letra.
+      const t = e.target;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable)) return;
+      if (s.seleccionado !== null) s.cerrarFicha();
+      useEstado.setState({ cartelera: false, vista: 'portada' });
+      s.entrar?.();
     };
     const raton = (e: MouseEvent) => {
       if (e.button === 0 && document.pointerLockElement) abrir();
     };
     const tecla = (e: KeyboardEvent) => {
-      if (e.code === 'KeyE') return abrir();
+      if (e.code === 'KeyE') {
+        if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) menu(e);
+        return;
+      }
       // Mando del proyector mientras se pasea.
       if (useEstado.getState().vista !== 'paseo') return;
       if (e.code === 'KeyP') alternarPausa();

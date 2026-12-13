@@ -19,6 +19,9 @@ import { Velas } from './escena/Velas';
 import { ALTA, GRAFICA } from './calidad';
 import { proyectarNuevo } from './cine/video';
 import { useEstado } from './estado';
+import { asientos } from './escena/planos';
+
+const ASIENTOS = asientos();
 import { despertar } from './sonido/sonido';
 import { Cartelera } from './ui/Cartelera';
 import { Ficha } from './ui/Ficha';
@@ -48,6 +51,8 @@ function Reticula() {
   const apuntado = useEstado((s) => s.apuntado);
   const huecos = useEstado((s) => s.huecos);
   const avisoColocar = useEstado((s) => s.avisoColocar);
+  const mirandoAsiento = useEstado((s) => s.mirandoAsiento);
+  const sentado = useEstado((s) => s.sentado);
   if (vista !== 'paseo') return null;
   const enMano = llevando !== null ? catalogo?.elementos[llevando] : undefined;
   if (enMano)
@@ -64,13 +69,23 @@ function Reticula() {
   const pelicula = cine.jellyfin ?? (cine.indice !== null ? catalogo?.elementos[cine.indice] : undefined);
   return (
     <>
-      <div className={`reticula${el || mirandoPantalla ? ' activa' : ''}`} aria-hidden="true" />
+      <div className={`reticula${el || mirandoPantalla || mirandoAsiento !== null ? ' activa' : ''}`} aria-hidden="true" />
+      {!el && mirandoAsiento !== null && (
+        <div className="etiqueta-libro" role="status">
+          {ASIENTOS[mirandoAsiento].nombre} <span>· clic o E para sentarte</span>
+        </div>
+      )}
+      {!el && mirandoAsiento === null && !mirandoPantalla && !avisoColocar && sentado !== null && (
+        <div className="etiqueta-libro" role="status">
+          Sentado <span>· muévete o salta para levantarte</span>
+        </div>
+      )}
       {el && (
         <div className="etiqueta-libro" role="status">
           {el.nombre} <span>· clic o E para abrir</span>
         </div>
       )}
-      {!el && !mirandoPantalla && avisoColocar && (
+      {!el && mirandoAsiento === null && !mirandoPantalla && avisoColocar && (
         <div className="etiqueta-libro" role="alert">
           {avisoColocar}
         </div>

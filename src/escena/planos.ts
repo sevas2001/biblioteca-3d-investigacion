@@ -462,9 +462,68 @@ export function mesas(): Mesa[] {
   ];
 }
 
+/** Silla de lectura: asiento cuadrado de este lado, a esta altura, con respaldo. */
+export const SILLA = { lado: 0.44, alto: 0.46, respaldo: 0.95 };
+
+/** Sillas de las mesas de lectura: dos a cada lado largo, mirando al tablero. */
+export function sillas(): { x: number; z: number; /** +1 o -1: hacia qué lado de X queda la mesa. */ hacia: number }[] {
+  const out: { x: number; z: number; hacia: number }[] = [];
+  for (const t of mesas()) for (const lado of [-1, 1]) for (const dz of [-0.7, 0.7]) out.push({ x: t.x + lado * (t.ancho / 2 + 0.34), z: t.z + dz, hacia: -lado });
+  return out;
+}
+
+export interface Asiento {
+  /** Centro del asiento, a la altura de su tapa. */
+  pos: [number, number, number];
+  /** Hacia dónde mira quien se sienta (en planta, X y Z). */
+  hacia: [number, number];
+  /** Dónde queda de pie quien se levanta (centro de la cápsula). */
+  salida: [number, number, number];
+  nombre: string;
+}
+
+/** Sitios donde uno se puede sentar: sillas de las mesas, banco de la exedra y bancos del cine. */
+export function asientos(): Asiento[] {
+  const out: Asiento[] = [];
+  const DE_PIE = 1;
+  for (const s of sillas()) out.push({ pos: [s.x, SILLA.alto, s.z], hacia: [s.hacia, 0], salida: [s.x - s.hacia * 0.75, DE_PIE, s.z], nombre: 'Silla' });
+  const [cx, cz] = centroHornacina(EXEDRA);
+  const r = EXEDRA.radio - BANCO_EXEDRA.fondo / 2;
+  for (const grados of [-62, -22, 22, 62]) {
+    const t = (grados * Math.PI) / 180;
+    const [dx, dz] = [EXEDRA.lado * Math.cos(t), Math.sin(t)];
+    out.push({ pos: [cx + dx * r, BANCO_EXEDRA.alto, cz + dz * r], hacia: [-dx, -dz], salida: [cx + dx * (r - 0.85), DE_PIE, cz + dz * (r - 0.85)], nombre: 'Banco' });
+  }
+  for (const x of [16.2, 18.4, 20.6]) {
+    for (const [za, zb] of [[CINE.z0 + 0.7, CINE.puerta.z0 - 0.1], [CINE.puerta.z1 + 0.1, CINE.z1 - 0.7]] as const) {
+      const n = Math.floor((zb - za) / 0.9);
+      for (let i = 0; i < n; i++) {
+        const z = za + ((i + 0.5) * (zb - za)) / n;
+        out.push({ pos: [x + 0.28, 0.5, z], hacia: [1, 0], salida: [x + 1.05, DE_PIE, z], nombre: 'Banco del cine' });
+      }
+    }
+  }
+  return out;
+}
+
 export function piezasMesas(): { visual: Caja[]; colision: Caja[] } {
   const visual: Caja[] = [];
   const colision: Caja[] = [];
+  for (const s of sillas()) {
+    const m = SILLA.lado / 2;
+    // El respaldo queda del lado contrario a la mesa.
+    const xr = s.x - s.hacia * m;
+    visual.push(caja([s.x - m, SILLA.alto - 0.05, s.z - m], [s.x + m, SILLA.alto, s.z + m], 'madera'));
+    visual.push(caja([Math.min(xr, xr + s.hacia * 0.04), SILLA.alto + 0.18, s.z - m], [Math.max(xr, xr + s.hacia * 0.04), SILLA.respaldo, s.z + m], 'madera'));
+    for (const px of [s.x - m, s.x + m - 0.05]) {
+      for (const pz of [s.z - m, s.z + m - 0.05]) {
+        // Las patas de atrás suben hasta lo alto del respaldo.
+        const atras = Math.abs(px + 0.025 - xr) < 0.06;
+        visual.push(caja([px, 0, pz], [px + 0.05, atras ? SILLA.respaldo : SILLA.alto - 0.05, pz + 0.05], 'maderaOscura'));
+      }
+    }
+    colision.push(caja([s.x - m, 0, s.z - m], [s.x + m, SILLA.alto, s.z + m], 'madera'));
+  }
   for (const t of mesas()) {
     const [x0, x1, z0, z1] = [t.x - t.ancho / 2, t.x + t.ancho / 2, t.z - t.largo / 2, t.z + t.largo / 2];
     visual.push(caja([x0, t.alto - 0.07, z0], [x1, t.alto, z1], 'madera'));

@@ -368,3 +368,29 @@ Encargo: «las columnas más pequeñas».
 - **Decisión:** el encargo no decía cuánto ni cuáles; se eligieron las grandes porque eran las que ocupaban la nave. La medida es una sola constante por si hay que afinarla.
 - **Comprobado:** `npm run build`, `npm test`, y en el navegador (calidad alta): se ven con su capitel encajado y no se pueden atravesar.
 - **Sin comprobar:** calidad baja con el cambio (no toca nada propio de esa calidad).
+
+---
+
+# Undécima tanda: la E como tecla de menú y sentarse
+
+Encargo: abrir y cerrar el menú con la E (como el inventario de un juego) y poder sentarse en las sillas de la biblioteca.
+
+## Hecho
+
+- **E** paseando: abre lo apuntado (libro, pantalla) o sienta en el asiento apuntado; sin apuntar a nada abre el menú. **E** desde cualquier menú (portada, ficha, cartelera, lista) lo cierra y vuelve al paseo. En un campo de texto la E sigue siendo una letra.
+- **Sillas** en las dos mesas de lectura (ocho, antes no había ninguna) y **sentarse** en ellas, en el banco de la exedra y en los bancos del cine. Sentado se mira con el ratón; andar o saltar levanta.
+
+## Decisiones
+
+- No había sillas: se añadieron a las mesas. Se incluyeron también los bancos que ya existían, sobre todo los del cine, para ver la película sentado.
+- Esc sigue soltando el ratón: es del navegador y no se puede cambiar.
+
+## Comprobado
+
+- `npm run build` y `npm test` (71 tests).
+- En el navegador: la retícula ofrece sentarse en una silla y en un banco del cine, la vista baja al asiento, andar levanta y deja de pie al lado; la E abre el menú sin apuntar a nada y cierra la cartelera.
+
+## Sin comprobar
+
+- Que al cerrar con la E el ratón vuelva a quedar capturado: el panel de pruebas no deja capturar el ratón, así que solo se vio que el menú se cierra y se pide la captura. Chrome puede negarla si se pulsa E menos de un segundo después de un Esc.
+- El banco de la exedra en pantalla (lo cubren las pruebas automáticas).

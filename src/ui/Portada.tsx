@@ -69,6 +69,12 @@ export function Portada() {
             En la ficha, «Cambiar de estante»: llevas el libro en la mano y lo dejas en la balda a la que apuntes · <kbd>Q</kbd> lo devuelve a su sitio
           </li>
           <li>
+            <kbd>E</kbd>: abrir lo que apuntas (libro, pantalla) o sentarte en una silla o un banco; sin apuntar a nada abre este menú, y desde cualquier menú lo cierra y vuelves a pasear
+          </li>
+          <li>
+            Sentado: mira alrededor con el ratón; andar o saltar te levanta
+          </li>
+          <li>
             <kbd>V</kbd>: proyectar en el cine el vídeo que acaba de llegar (cuando sale el aviso)
           </li>
           <li>
